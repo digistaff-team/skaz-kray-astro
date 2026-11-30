@@ -4,6 +4,7 @@ namespace SkazResidents\Controller\Council;
 
 use SkazResidents\{CouncilAuth, CouncilData, View};
 use SkazResidents\Repository\{CouncilTaskRepository, CouncilMeetingRepository, CouncilMemberRepository, CouncilAgendaRepository};
+use SkazResidents\Service\LedgerReport;
 
 /** Статические страницы совета: главная (документы/собрание/состав) и направления. */
 final class PagesController
@@ -14,7 +15,8 @@ final class PagesController
         private CouncilTaskRepository $tasks = new CouncilTaskRepository(),
         private CouncilMeetingRepository $meeting = new CouncilMeetingRepository(),
         private CouncilMemberRepository $members = new CouncilMemberRepository(),
-        private CouncilAgendaRepository $agenda = new CouncilAgendaRepository()
+        private CouncilAgendaRepository $agenda = new CouncilAgendaRepository(),
+        private LedgerReport $report = new LedgerReport()
     ) {}
 
     public function home(): void
@@ -52,6 +54,7 @@ final class PagesController
             'dutyChair'      => $dutyChair,
             'dutyCandidates' => $dutyCandidates,
             'agendaItems'    => $this->agenda->all(),
+            'balanceLabel'   => $this->report->currentMonthBalanceLabel(),
         ], 'Попечительский совет', self::LAYOUT);
     }
 

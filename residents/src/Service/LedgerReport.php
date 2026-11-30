@@ -34,6 +34,26 @@ final class LedgerReport
         private ImageRepository $images = new ImageRepository()
     ) {}
 
+    /**
+     * Подпись баланса текущего месяца для кнопки на главной совета,
+     * например «ноябрь -17 821». Разделитель тысяч — неразрывный пробел,
+     * чтобы число не переносилось. Пустая строка, если за месяц операций нет.
+     */
+    public function currentMonthBalanceLabel(): string
+    {
+        $ym = date('Y-m');
+        $sums = $this->ledger->sumsByMonth();
+        if (!isset($sums[$ym])) { return ''; }
+
+        $balance = $sums[$ym]['income'] - $sums[$ym]['expense'];
+        $abs = abs($balance);
+        // Целые без дробной части, копейки — только если они есть.
+        $decimals = ($abs > 0 && abs($abs - round($abs)) > 1e-9) ? 2 : 0;
+        $number = number_format($abs, $decimals, ',', "\u{00A0}");
+
+        return mb_strtolower($this->monthName($ym)) . ' ' . ($balance < 0 ? '-' : '') . $number;
+    }
+
     public function build(?string $selectedYm = null): array
     {
         $sums       = $this->ledger->sumsByMonth();
@@ -114,8 +134,14 @@ final class LedgerReport
 
     private function label(string $ym): string
     {
-        [$y, $m] = array_pad(explode('-', $ym), 2, '0');
-        $name = self::MONTHS_RU[(int) $m] ?? $ym;
-        return $name . ' ' . $y;
+        [$y] = array_pad(explode('-', $ym), 2, '0');
+        return $this->monthName($ym) . ' ' . $y;
+    }
+
+    /** Имя месяца («Ноябрь») из YYYY-MM. */
+    private function monthName(string $ym): string
+    {
+        [, $m] = array_pad(explode('-', $ym), 2, '0');
+        return self::MONTHS_RU[(int) $m] ?? $ym;
     }
 }

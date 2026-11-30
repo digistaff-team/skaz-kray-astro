@@ -111,4 +111,29 @@ final class LedgerReportTest extends TestCase
         $this->assertTrue($op['hasReceipt']);
         $this->assertSame('abc123.jpg', $op['receiptPath']);
     }
+
+    public function test_current_month_balance_label(): void
+    {
+        $ym = date('Y-m');
+        [, $m] = explode('-', $ym);
+        $monthName = mb_strtolower([
+            1 => 'Январь', 2 => 'Февраль', 3 => 'Март', 4 => 'Апрель', 5 => 'Май', 6 => 'Июнь',
+            7 => 'Июль', 8 => 'Август', 9 => 'Сентябрь', 10 => 'Октябрь', 11 => 'Ноябрь', 12 => 'Декабрь',
+        ][(int) $m]);
+
+        // Нет операций за текущий месяц — подписи нет.
+        $this->assertSame('', $this->report()->currentMonthBalanceLabel());
+
+        $nbsp = "\u{00A0}"; // разделитель тысяч в подписи — неразрывный пробел
+
+        // Приход 42000, расход 59821 → остаток −17821, формат «ноябрь -17 821».
+        $this->ledger->create('income',  $this->incomeCat, 42000.0, $ym . '-05', 'взносы', 'А');
+        $this->ledger->create('expense', $this->elecCat,   59821.0, $ym . '-20', 'щиток',  'А');
+        $this->assertSame($monthName . ' -17' . $nbsp . '821', $this->report()->currentMonthBalanceLabel());
+
+        // Плюсовой остаток — без знака минус: 84000 − 60821 = 23 179.
+        $this->ledger->create('income',  $this->incomeCat, 42000.0, $ym . '-25', 'взносы', 'А');
+        $this->ledger->create('expense', $this->elecCat,    1000.0, $ym . '-21', 'мелочь', 'А');
+        $this->assertSame($monthName . ' 23' . $nbsp . '179', $this->report()->currentMonthBalanceLabel());
+    }
 }

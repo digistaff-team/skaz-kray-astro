@@ -63,13 +63,35 @@ router.get('/home', requireCouncil, async (req: AuthRequest, res) => {
     const council = req.council!;
     // Постоянные пункты повестки — в начале списка (легаси PagesController::home).
     await ensureFixedAgenda();
-    const [me, meeting, agendaItems, activeCount] = await Promise.all([
+    // Баланс текущего месяца для кнопки «Бюджет Общего дома» на главной.
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const [me, meeting, agendaItems, activeCount, budgetSums] = await Promise.all([
       db.councilMember.findUnique({ where: { id: council.memberId } }),
       db.councilMeeting.findUnique({ where: { id: 1 } }),
       db.councilAgendaItem.findMany({ orderBy: [{ sort: 'asc' }, { id: 'asc' }] }),
       db.councilTask.count({ where: { status: { not: 'выполнена' } } }),
+      db.councilLedgerEntry.groupBy({
+        by: ['kind'],
+        where: { entryDate: { gte: monthStart, lt: monthEnd } },
+        _sum: { amount: true },
+      }),
     ]);
     if (!me) return httpError(res, 401, 'Не авторизован');
+
+    // Остаток месяца = доходы − расходы текущего месяца (как в ledgerReport).
+    let monthIncome = 0;
+    let monthExpense = 0;
+    for (const row of budgetSums) {
+      const v = row._sum.amount ? Number(String(row._sum.amount)) : 0;
+      if (row.kind === 'income') monthIncome += v;
+      else monthExpense += v;
+    }
+    const budget = {
+      ym: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`,
+      balance: monthIncome - monthExpense,
+    };
 
     const meet = meeting
       ? {
@@ -103,6 +125,7 @@ router.get('/home', requireCouncil, async (req: AuthRequest, res) => {
       protocols: protocols(),
       roster: rosterMembers(),
       rotationName: dutyNameForIndex(meeting?.rotationIndex ?? 0),
+      budget,
     });
   } catch (err) {
     console.error('Council home error:', err);

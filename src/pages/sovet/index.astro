@@ -40,7 +40,7 @@ import Shell from '../../components/sovet/Shell.astro';
     <div class="sovet-actions" id="actions" hidden>
       <a class="res-btn res-btn--ghost sovet-action" href="/sovet/napravleniya/"><span>Направления</span><span class="sovet-action-n" id="cntDirections"></span></a>
       <a class="res-btn res-btn--ghost sovet-action" href="/sovet/zadachi/"><span>Задачи в работе</span><span class="sovet-action-n" id="cntTasks"></span></a>
-      <a class="res-btn res-btn--ghost sovet-action sovet-action--wide" href="/sovet/buhgalteriya/"><span>Бюджет Общего дома</span></a>
+      <a class="res-btn res-btn--ghost sovet-action sovet-action--wide" href="/sovet/buhgalteriya/"><span>Бюджет Общего дома</span><span class="sovet-action-n" id="cntBudget"></span></a>
     </div>
 
     <!-- Документы / Протоколы / Состав — аккордеоны home.php (статика CouncilData). -->
@@ -126,6 +126,26 @@ import Shell from '../../components/sovet/Shell.astro';
       if (cd) cd.textContent = String(d.directionsCount || 0);
       const ct = $('cntTasks');
       if (ct) ct.textContent = String(d.activeCount || 0);
+
+      // Баланс текущего месяца на кнопке бюджета: «ноябрь -17 821» — формат
+      // LedgerReport::currentMonthBalanceLabel(): ASCII-минус, неразрывный
+      // пробел-разделитель тысяч, копейки через запятую только если они есть.
+      if (d.budget) {
+        const cb = $('cntBudget');
+        if (cb) {
+          const [, bm] = String(d.budget.ym || '').split('-');
+          const MONTHS = ['январь','февраль','март','апрель','май','июнь',
+            'июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+          const month = MONTHS[parseInt(bm || '0', 10) - 1] || '';
+          const balance = Number(d.budget.balance) || 0;
+          const abs = Math.abs(balance);
+          const withCents = abs > 0 && Math.abs(abs - Math.round(abs)) > 1e-9;
+          const [intPart, fracPart] = (withCents ? abs.toFixed(2) : String(Math.round(abs))).split('.');
+          const digits = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (fracPart ? ',' + fracPart : '');
+          const sign = balance < 0 ? '-' : '';
+          cb.textContent = month ? `${month} ${sign}${digits}` : `${sign}${digits}`;
+        }
+      }
       const act = $('actions');
       if (act) act.hidden = false;
 

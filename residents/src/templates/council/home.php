@@ -54,7 +54,7 @@
 <div class="sovet-actions">
     <a class="res-btn res-btn--ghost sovet-action" href="/sovet/napravleniya"><span>Направления</span><span class="sovet-action-n"><?= (int) $directionsCount ?></span></a>
     <a class="res-btn res-btn--ghost sovet-action" href="/sovet/zadachi"><span>Задачи в работе</span><span class="sovet-action-n"><?= (int) $activeCount ?></span></a>
-    <a class="res-btn res-btn--ghost sovet-action sovet-action--wide" href="/sovet/buhgalteriya"><span>Бюджет Общего дома</span></a>
+    <a class="res-btn res-btn--ghost sovet-action sovet-action--wide" href="/sovet/buhgalteriya"><span>Бюджет Общего дома</span><?php if (!empty($balanceLabel)): ?><span class="sovet-action-n"><?= View::e($balanceLabel) ?></span><?php endif; ?></a>
 </div>
 
 <details class="res-card sovet-acc">

@@ -127,23 +127,27 @@ import Shell from '../../components/sovet/Shell.astro';
       const ct = $('cntTasks');
       if (ct) ct.textContent = String(d.activeCount || 0);
 
-      // Баланс текущего месяца на кнопке бюджета: «ноябрь -17 821» — формат
-      // LedgerReport::currentMonthBalanceLabel(): ASCII-минус, неразрывный
-      // пробел-разделитель тысяч, копейки через запятую только если они есть.
+      // Две цифры через слеш на кнопке бюджета: текущий остаток месяца /
+      // общий остаток за всё время («-17 821/55 568»), без названия месяца.
+      // Формат цифр — как в LedgerReport::currentMonthBalanceLabel():
+      // ASCII-минус, неразрывный пробел-разделитель тысяч, копейки через
+      // запятую только если они есть. Отрицательная цифра краснеет.
       if (d.budget) {
         const cb = $('cntBudget');
         if (cb) {
-          const [, bm] = String(d.budget.ym || '').split('-');
-          const MONTHS = ['январь','февраль','март','апрель','май','июнь',
-            'июль','август','сентябрь','октябрь','ноябрь','декабрь'];
-          const month = MONTHS[parseInt(bm || '0', 10) - 1] || '';
-          const balance = Number(d.budget.balance) || 0;
-          const abs = Math.abs(balance);
-          const withCents = abs > 0 && Math.abs(abs - Math.round(abs)) > 1e-9;
-          const [intPart, fracPart] = (withCents ? abs.toFixed(2) : String(Math.round(abs))).split('.');
-          const digits = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (fracPart ? ',' + fracPart : '');
-          const sign = balance < 0 ? '-' : '';
-          cb.textContent = month ? `${month} ${sign}${digits}` : `${sign}${digits}`;
+          const fmt = (v: number) => {
+            const abs = Math.abs(v);
+            const withCents = abs > 0 && Math.abs(abs - Math.round(abs)) > 1e-9;
+            const [intPart, fracPart] = (withCents ? abs.toFixed(2) : String(Math.round(abs))).split('.');
+            const digits = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (fracPart ? ',' + fracPart : '');
+            return (v < 0 ? '-' : '') + digits;
+          };
+          // Каждая из двух цифр краснеет независимо — класс .sovet-action-neg.
+          const part = (v: number) =>
+            v < 0
+              ? '<span class="sovet-action-neg">' + esc(fmt(v)) + '</span>'
+              : esc(fmt(v));
+          cb.innerHTML = part(Number(d.budget.balance) || 0) + '/' + part(Number(d.budget.total) || 0);
         }
       }
       const act = $('actions');

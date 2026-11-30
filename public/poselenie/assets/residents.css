@@ -584,6 +584,8 @@ body.map-open { overflow: hidden; }
 .sovet-action--wide { grid-column: 1 / -1; }
 .sovet-action > span:first-child { font-weight: 700; }
 .sovet-action-n { font-weight: 700; opacity: .9; }
+/* Отрицательная цифра остатка на кнопке бюджета (текущий месяц/общий итог). */
+.sovet-action-neg { color: #c0392b; }
 .sovet-progress { flex-basis: 100%; height: 8px; background: #f3f1e8; border-radius: 999px; overflow: hidden; margin-top: .3rem; }
 .sovet-progress-fill { display: block; height: 100%; background: var(--green); border-radius: 999px; }
 

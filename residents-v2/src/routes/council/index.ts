@@ -63,11 +63,12 @@ router.get('/home', requireCouncil, async (req: AuthRequest, res) => {
     const council = req.council!;
     // Постоянные пункты повестки — в начале списка (легаси PagesController::home).
     await ensureFixedAgenda();
-    // Баланс текущего месяца для кнопки «Бюджет Общего дома» на главной.
+    // Балансы для кнопки «Бюджет Общего дома» на главной: остаток текущего
+    // месяца (первое число) и общий остаток за всё время (второе число).
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const [me, meeting, agendaItems, activeCount, budgetSums] = await Promise.all([
+    const [me, meeting, agendaItems, activeCount, budgetSums, budgetAllSums] = await Promise.all([
       db.councilMember.findUnique({ where: { id: council.memberId } }),
       db.councilMeeting.findUnique({ where: { id: 1 } }),
       db.councilAgendaItem.findMany({ orderBy: [{ sort: 'asc' }, { id: 'asc' }] }),
@@ -77,20 +78,25 @@ router.get('/home', requireCouncil, async (req: AuthRequest, res) => {
         where: { entryDate: { gte: monthStart, lt: monthEnd } },
         _sum: { amount: true },
       }),
+      db.councilLedgerEntry.groupBy({ by: ['kind'], _sum: { amount: true } }),
     ]);
     if (!me) return httpError(res, 401, 'Не авторизован');
 
-    // Остаток месяца = доходы − расходы текущего месяца (как в ledgerReport).
-    let monthIncome = 0;
-    let monthExpense = 0;
-    for (const row of budgetSums) {
-      const v = row._sum.amount ? Number(String(row._sum.amount)) : 0;
-      if (row.kind === 'income') monthIncome += v;
-      else monthExpense += v;
-    }
+    // Остаток = доходы − расходы; месяц — как в ledgerReport, всё время — общий groupBy.
+    const sumIncomeExpense = (rows: { kind: string; _sum: { amount: unknown } }[]) => {
+      let income = 0;
+      let expense = 0;
+      for (const row of rows) {
+        const v = row._sum.amount ? Number(String(row._sum.amount)) : 0;
+        if (row.kind === 'income') income += v;
+        else expense += v;
+      }
+      return income - expense;
+    };
     const budget = {
       ym: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`,
-      balance: monthIncome - monthExpense,
+      balance: sumIncomeExpense(budgetSums),
+      total: sumIncomeExpense(budgetAllSums),
     };
 
     const meet = meeting

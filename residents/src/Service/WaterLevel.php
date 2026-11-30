@@ -155,8 +155,8 @@ final class WaterLevel
     /**
      * Геометрия диаграммы в координатах viewBox (0..$w, 0..$h): ломаная уровня,
      * заливка под ней и подписи краёв. null — точек слишком мало для линии.
-     * Отметки моста и опасного уровня попадают в результат только когда входят
-     * в диапазон данных: обычно вода много ниже моста, и линия ушла бы за рамку.
+     * Отметки моста и полотна дороги включаются в диапазон всегда (диапазон
+     * расширяется до них), чтобы обе линии были видны при любом уровне воды.
      *
      * @param array<int,array{date:string,level_cm:float,change_24h:float}> $points
      * @return array<string,mixed>|null
@@ -169,6 +169,13 @@ final class WaterLevel
         $min = min($levels);
         $max = max($levels);
         if ($max - $min < 1) { $min -= 1; $max += 1; }   // штиль — ломаная по центру
+
+        // Всегда включаем отметки моста и полотна дороги в диапазон диаграммы,
+        // чтобы обе горизонтальные линии были видны вне зависимости от уровня воды.
+        foreach ([self::BRIDGE_CM, self::HIGH_FLOOD_CM] as $mark) {
+            if ($mark > $max) { $max = $mark; }
+            if ($mark < $min) { $min = $mark; }
+        }
 
         $pad = 8;
         $y = static function (float $cm) use ($min, $max, $h, $pad): float {
@@ -184,24 +191,8 @@ final class WaterLevel
             $coords[] = $x($i) . ',' . $y((float) $p['level_cm']);
         }
 
-        // Всегда включаем отметки моста и полотна дороги в диапазон диаграммы,
-        // чтобы обе горизонтальные линии были видны вне зависимости от уровня воды.
-        foreach ([self::BRIDGE_CM, self::HIGH_FLOOD_CM] as $mark) {
-            if ($mark > $max) { $max = $mark; }
-            if ($mark < $min) { $min = $mark; }
-        }
-
-        // Пересчитать Y-функцию с учётом расширенного диапазона.
-        $y = static function (float $cm) use ($min, $max, $h, $pad): float {
-            $k = ($cm - $min) / ($max - $min);
-            return round($h - $pad - $k * ($h - 2 * $pad), 1);
-        };
-
-        $coords = [];
-        foreach ($points as $i => $p) {
-            $coords[] = $x($i) . ',' . $y((float) $p['level_cm']);
-        }
-
+        // Отметки в диапазоне по построению — условие оставлено только
+        // для ясности (min/max уже включают обе линии).
         $marks = [];
         foreach ([['cm' => self::BRIDGE_CM, 'label' => 'кромка моста'],
                   ['cm' => self::HIGH_FLOOD_CM, 'label' => 'полотно дороги']] as $m) {

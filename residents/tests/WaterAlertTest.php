@@ -102,22 +102,10 @@ final class WaterAlertTest extends TestCase
 
     public function test_no_flooded_bridge_when_only_bridge_is_touched(): void
     {
-        // Вода на кромке моста (gap = 0), но полотно дороги выше: roadGap = -100 см.
-        // Должно быть «Вода у моста», а не «Мост под водой».
-        $this->measure('2026-09-18 10:00:00', -300.0, 50.0);
-
-        $text = $this->alert()->check('2026-09-18 10:05:00');
-
-        $this->assertNotNull($text);
-        $this->assertStringContainsString('Вода у моста', $text);
-        $this->assertStringNotContainsString('Мост под водой', $text);
-    }
-
-    public function test_reports_bridge_in_water_when_bridge_is_touched(): void
-    {
-        // Вода на кромке моста (gap = 0), но полотно дороги выше: roadGap = 100 см.
-        // Должно быть «Мост в воде».
-        $this->measure('2026-09-18 10:00:00', -300.0, 50.0);
+        // Вода подошла к кромке моста (gap = 0), но полотно дороги ещё выше:
+        // level = BRIDGE_CM, roadGap = +100 см. Это «Мост в воде», а не
+        // «Мост под водой» — затопление полотна тревога считает отдельно.
+        $this->measure('2026-09-18 10:00:00', 0.0, 50.0);
 
         $text = $this->alert()->check('2026-09-18 10:05:00');
 
@@ -126,15 +114,31 @@ final class WaterAlertTest extends TestCase
         $this->assertStringNotContainsString('Мост под водой', $text);
     }
 
+    public function test_warns_when_water_nears_bridge_within_thirty_cm(): void
+    {
+        // 0 < gap ≤ 30 см — «Вода у моста», а не «Мост в воде».
+        $this->measure('2026-09-18 10:00:00', 30.0, 50.0);
+
+        $text = $this->alert()->check('2026-09-18 10:05:00');
+
+        $this->assertNotNull($text);
+        $this->assertStringContainsString('Вода у моста', $text);
+        $this->assertStringNotContainsString('Мост в воде', $text);
+        $this->assertStringNotContainsString('Мост под водой', $text);
+    }
+
     public function test_reports_flooded_bridge(): void
     {
-        // Уровень выше полотна дороги: roadGap = -20 см, то есть level = HIGH_FLOOD_CM - (-20) = -200 + 20 = -180
-        $this->measure('2026-09-18 10:00:00', -180.0, 120.0);
+        // Вода выше полотна дороги на 20 см: level = HIGH_FLOOD_CM + 20 = −180,
+        // gap до кромки = −120 см. change = 40, чтобы «на 40 см» не прятало
+        // ожидаемую подстроку «20 см» (раньше тест проходил случайно).
+        $this->measure('2026-09-18 10:00:00', -120.0, 40.0);
 
         $text = $this->alert()->check('2026-09-18 10:05:00');
 
         $this->assertStringContainsString('Мост под водой', $text);
-        $this->assertStringContainsString('20 см', $text);
+        $this->assertStringContainsString('20 см', $text, 'на сколько вода выше полотна');
+        $this->assertStringNotContainsString('Мост в воде', $text);
     }
 
     public function test_does_not_repeat_same_status_within_timeout(): void

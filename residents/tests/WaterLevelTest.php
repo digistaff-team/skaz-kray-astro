@@ -93,25 +93,33 @@ final class WaterLevelTest extends TestCase
         $this->assertSame(3, $c['days']);
     }
 
-    public function test_chart_hides_marks_outside_data_range(): void
+    public function test_chart_shows_marks_even_outside_data_range(): void
     {
-        // Вода много ниже моста (−300 см) — линия отметки ушла бы за рамку.
+        // Вода много ниже моста (−300 см): диапазон расширяется до отметок,
+        // линии кромки и полотна видны при любом уровне (71de4a9).
         $far = $this->svc->chart($this->points(-1050.0, -1040.0));
-        $this->assertSame([], $far['marks']);
+        $this->assertCount(2, $far['marks']);
+        $this->assertSame(['кромка моста', 'полотно дороги'], array_column($far['marks'], 'label'));
 
-        // Вода подошла к мосту — отметка попадает в диапазон и рисуется.
+        // Вода подошла к мосту — те же две отметки, в порядке сверху вниз.
         $near = $this->svc->chart($this->points(-350.0, -250.0));
-        $this->assertCount(1, $near['marks']);
-        $this->assertSame('кромка моста', $near['marks'][0]['label']);
+        $this->assertCount(2, $near['marks']);
+        $this->assertSame(['кромка моста', 'полотно дороги'], array_column($near['marks'], 'label'));
+        $this->assertGreaterThan($near['marks'][1]['y'], $near['marks'][0]['y'], 'кромка ниже полотна — её линия ниже на диаграмме');
     }
 
     public function test_chart_survives_flat_history(): void
     {
         $c = $this->svc->chart($this->points(-1000.0, -1000.0, -1000.0));
         $this->assertNotNull($c, 'без размаха диаграмма всё равно рисуется');
-        foreach (explode(' ', $c['poly']) as $pair) {
-            $this->assertSame(55.0, (float) explode(',', $pair)[1], 'штиль — ровная линия по центру');
-        }
+        $ys = array_map(
+            static fn(string $pair): float => (float) explode(',', $pair)[1],
+            explode(' ', $c['poly'])
+        );
+        $this->assertCount(3, $ys);
+        $this->assertSame($ys[0], $ys[1], 'штиль — ровная линия');
+        $this->assertSame($ys[1], $ys[2], 'штиль — ровная линия');
+        $this->assertGreaterThan(50.0, $ys[0], 'уровень ниже середины, так как диапазон поднят до отметок');
     }
 
     public function test_panel_uses_fresh_record_without_network(): void

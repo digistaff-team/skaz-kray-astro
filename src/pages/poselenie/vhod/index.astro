@@ -1,0 +1,77 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Shell from '../../../components/sovet/Shell.astro';
+---
+<Base title="Вход в портал жителей" noindex>
+  <Shell path="/poselenie/vhod/" auth={false}>
+    <h1>Вход в портал</h1>
+    <p class="res-meta">Введите email и пароль, чтобы получить доступ к личному кабинету и списку дел.</p>
+
+    <form class="res-form" id="loginForm">
+      <label>Email
+        <input type="email" name="email" id="email" required autofocus />
+      </label>
+      <label>Пароль
+        <input type="password" name="password" id="password" required />
+      </label>
+      <button class="res-btn" type="submit">Войти</button>
+    </form>
+
+    <p class="res-meta">
+      <a href="/poselenie/">На главную без входа</a> &
+      <a href="/poselenie/tg/">Войти через Telegram</a>
+    </p>
+
+    <div class="res-flash res-flash--error" id="loginError" hidden></div>
+  </Shell>
+
+  <script is:inline>
+    (function () {
+      var form = document.getElementById('loginForm');
+      var errorBox = document.getElementById('loginError');
+      var success = false;
+
+      function showError(msg) {
+        if (errorBox) {
+          errorBox.textContent = msg;
+          errorBox.hidden = false;
+        }
+      }
+
+      function hideError() {
+        if (errorBox) errorBox.hidden = true;
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        hideError();
+        var btn = form.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        var formData = new FormData(form);
+        var email = formData.get('email').trim();
+        var password = formData.get('password');
+
+        fetch('/api/auth/login', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (res.ok && res.d.ok) {
+              // Успешный вход: токен сохранен в httpOnly cookie, сервер вернул redirect
+              window.location.replace(res.d.redirect || '/poselenie/');
+              return;
+            }
+            showError(res.d.error || 'Неверный email или пароль. Попробуйте ещё раз.');
+            btn.disabled = false;
+          })
+          .catch(function () {
+            showError('Ошибка связи с сервером. Попробуйте ещё раз.');
+            btn.disabled = false;
+          });
+      });
+    })();
+  </script>
+</Base>

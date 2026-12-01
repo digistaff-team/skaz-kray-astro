@@ -1,0 +1,162 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Shell from '../../../components/sovet/Shell.astro';
+---
+<Base title="Модерация портала" noindex>
+  <Shell path="/poselenie/moderation/" auth={true}>
+    <h1>Очередь модерации</h1>
+
+    <p class="res-meta">Загружаем данные…</p>
+    <div id="loading" class="res-skeleton">
+      <div class="res-skel-line"></div>
+      <div class="res-skel-line"></div>
+      <div class="res-skel-line"></div>
+    </div>
+
+    <div id="modContent" hidden>
+      <!-- Заявки на регистрацию -->
+      <section class="mod-section">
+        <h2>Заявки семей (<span id="cntFamilies">0</span>)</h2>
+        <ul id="listFamilies" class="mod-list"></ul>
+        <p class="res-meta mod-empty" id="emptyFamilies" hidden>Нет ожидающих заявок.</p>
+      </section>
+
+      <!-- Дневники -->
+      <section class="mod-section">
+        <h2>Дневники (<span id="cntEntries">0</span>)</h2>
+        <ul id="listEntries" class="mod-list"></ul>
+        <p class="res-meta mod-empty" id="emptyEntries" hidden>Нет записей на проверке.</p>
+      </section>
+
+      <!-- Товары -->
+      <section class="mod-section">
+        <h2>Ярмарка (<span id="cntProducts">0</span>)</h2>
+        <ul id="listProducts" class="mod-list"></ul>
+        <p class="res-meta mod-empty" id="emptyProducts" hidden>Нет объявлений на проверке.</p>
+      </section>
+    </div>
+
+    <div class="res-flash res-flash--error" id="modError" hidden></div>
+  </Shell>
+
+  <script is:inline>
+    (function () {
+      var TOKEN_KEY = 'skazV2Token';
+      var loadingEl = document.getElementById('loading');
+      var contentEl = document.getElementById('modContent');
+      var errorBox = document.getElementById('modError');
+
+      function showError(msg) {
+        if (errorBox) {
+          errorBox.textContent = msg;
+          errorBox.hidden = false;
+        }
+      }
+
+      function hideLoading() {
+        if (loadingEl) loadingEl.style.display = 'none';
+      }
+
+      function renderList(items, listEl, emptyEl, cntEl, typeName, approveFn, rejectFn) {
+        if (!items || !items.length) {
+          if (emptyEl) emptyEl.hidden = false;
+          return;
+        }
+        if (cntEl) cntEl.textContent = String(items.length);
+        var html = '';
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          html += '<li class="mod-item">' +
+            '<div class="mod-head"><strong>' + esc(it.name || it.title || '(без названия)') + '</strong></div>' +
+            '<div class="mod-actions">' +
+              '<button class="res-btn res-btn--approve" data-id="' + it.id + '" data-act="approve">Принять</button>' +
+              '<button class="res-btn res-btn--reject" data-id="' + it.id + '" data-act="reject">Отклонить</button>' +
+            '</div>' +
+            '</li>';
+        }
+        if (listEl) listEl.innerHTML = html;
+      }
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+        });
+      }
+
+      // Загрузим очередь
+      fetch('/api/moderation', {
+        credentials: 'include',
+        cache: 'no-store'
+      })
+        .then(function (r) {
+          if (r.status === 401) { window.location.replace('/poselenie/vhod/'); return Promise.reject({ auth: true }); }
+          if (r.status === 403) { showError('Недостаточно прав для доступа к модерации.'); throw { forbidden: true }; }
+          return r.json().catch(function () { return {}; });
+        })
+        .then(function (data) {
+          hideLoading();
+          contentEl.hidden = false;
+
+          renderList(data.families, document.getElementById('listFamilies'), document.getElementById('emptyFamilies'), document.getElementById('cntFamilies'), 'family');
+          renderList(data.entries, document.getElementById('listEntries'), document.getElementById('emptyEntries'), document.getElementById('cntEntries'), 'entry');
+          renderList(data.products, document.getElementById('listProducts'), document.getElementById('emptyProducts'), document.getElementById('cntProducts'), 'product');
+
+          // Назначим обработчики для всех кнопок
+          var buttons = contentEl.querySelectorAll('.res-btn[data-id][data-act]');
+          for (var b = 0; b < buttons.length; b++) {
+            buttons[b].addEventListener('click', function (e) {
+              var btn = e.target.closest('[data-id][data-act]');
+              if (!btn) return;
+              var id = Number(btn.getAttribute('data-id'));
+              var act = btn.getAttribute('data-act');
+              var endpoint = '/api/moderation/' + (act === 'approve' ? 'approve' : 'reject');
+              var parentType = btn.closest('.mod-list').id.replace('list', '').toLowerCase();
+              var url = '/api/moderation/' + parentType + '/' + (act === 'approve' ? 'approve' : 'reject');
+
+              btn.disabled = true;
+              fetch(url, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ familyId: parentType === 'family' ? id : undefined, entryId: parentType === 'entry' ? id : undefined, productId: parentType === 'product' ? id : undefined })
+              })
+                .then(function (r) { return r.json().catch(function () { return {}; }); })
+                .then(function (resp) {
+                  if (resp.error) { showError(resp.error); btn.disabled = false; return; }
+                  // Успешно: удалим элемент из DOM и обновим счетчик
+                  var li = btn.closest('.mod-item');
+                  if (li) li.remove();
+                  var ul = btn.closest('.mod-list');
+                  var cntSpan = ul.previousElementSibling.querySelector('#cnt' + ul.id.replace('list', ''));
+                  if (cntSpan) cntSpan.textContent = Math.max(0, Number(cntSpan.textContent) - 1);
+                  if (ul.children.length === 0) {
+                    var emptyMsg = ul.nextElementSibling;
+                    if (emptyMsg && emptyMsg.classList.contains('mod-empty')) emptyMsg.hidden = false;
+                  }
+                })
+                .catch(function () { showError('Ошибка связи при сохранении.'); btn.disabled = false; });
+            });
+          }
+        })
+        .catch(function (err) {
+          hideLoading();
+          if (err.auth) { /* редирект уже сделан */ }
+          else if (!err.forbidden) { showError('Не удалось загрузить очередь модерации.'); }
+        });
+    })();
+  </script>
+
+  <style>
+    .mod-section { margin-bottom: 2rem; }
+    .mod-list { display: flex; flex-direction: column; gap: .75rem; padding: 0; list-style: none; }
+    .mod-item { display: flex; justify-content: space-between; align-items: center; padding: .75rem 1rem; border: 1px solid #ddd; border-radius: 6px; background: #f9f9f9; }
+    .mod-actions { display: flex; gap: .5rem; }
+    .res-btn--approve { background: #28a745; color: white; border: none; padding: .5rem 1rem; border-radius: 4px; cursor: pointer; }
+    .res-btn--reject { background: #dc3545; color: white; border: none; padding: .5rem 1rem; border-radius: 4px; cursor: pointer; }
+    .res-btn--approve:hover, .res-btn--reject:hover { opacity: .9; }
+    .mod-empty { text-align: center; font-style: italic; color: #999; }
+    .res-skeleton { padding: 1rem; }
+    .res-skel-line { height: 1rem; background: #eee; margin-bottom: .5rem; border-radius: 3px; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+  </style>
+</Base>

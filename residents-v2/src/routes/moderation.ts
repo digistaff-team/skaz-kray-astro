@@ -435,14 +435,20 @@ router.get('/broadcast', requireAdmin, async (_req: AuthRequest, res) => {
   }
 });
 
-// POST /api/moderation/broadcast {text, target, familyId?, listId?}
-// Отправка синхронная: Vercel не даёт фона после ответа (в легаси — afterResponse).
-// Бюджет 8 секунд и пауза 30 мс — паритет с ограничением Bot API; что не успели,
-// остаётся на следующий запуск (ответ показывает sent/total).
+// POST /api/moderation/broadcast {text, target, familyId?, listId?, offset?}
+//
+// Отправка идёт пачками: одному serverless-вызову отведён бюджет времени
+// (24 с при maxDuration 30 с). На каждое сообщение Telegram отвечает ~0.3 с,
+// поэтому «за один вызов» реально уходит ~70 адресатов, а не 40 из примера
+// с отсечкой в 8 с. Клиент (страница рассылки) повторяет запрос с offset =
+// nextOffset, пока done=false — так список любой длины дорассылается одним
+// нажатием, без ручных повторов и дублей. Порядок адресатов стабилен
+// (orderBy id), иначе offset пропускал бы или дублировал получателей.
 router.post('/broadcast', requireAdmin, async (req: AuthRequest, res) => {
   try {
     const text = String(req.body?.text ?? '').trim();
     const target = String(req.body?.target ?? 'all');
+    const offset = Math.max(0, Number(req.body?.offset) || 0);
     if (text === '') return res.status(400).json({ error: 'Текст рассылки не может быть пустым.' });
     if (text.length > 4000) {
       return res.status(400).json({ error: 'Текст длиннее 4000 символов — Telegram не примет такое сообщение.' });
@@ -453,6 +459,7 @@ router.post('/broadcast', requireAdmin, async (req: AuthRequest, res) => {
 
     // Адресат — {chatId, label, familyId}; у чата familyId = null.
     let recipients: Array<{ chatId: string; label: string; familyId: number | null }> = [];
+    let skipped = 0; // члены списка без привязанного Telegram / неактивные
     if (target === 'family') {
       const id = Number(req.body?.familyId);
       const family = id ? await db.family.findUnique({ where: { id } }) : null;
@@ -472,8 +479,10 @@ router.post('/broadcast', requireAdmin, async (req: AuthRequest, res) => {
       const families = familyIds.length
         ? await db.family.findMany({
             where: { id: { in: familyIds }, status: 'active', telegramId: { not: null } },
+            orderBy: { id: 'asc' },
           })
         : [];
+      skipped = familyIds.length - families.length;
       recipients = [
         ...families.map((f) => ({ chatId: String(f.telegramId), label: f.name, familyId: f.id })),
         ...list.members
@@ -483,7 +492,7 @@ router.post('/broadcast', requireAdmin, async (req: AuthRequest, res) => {
     } else {
       const families = await db.family.findMany({
         where: { status: 'active', telegramId: { not: null } },
-        orderBy: { name: 'asc' },
+        orderBy: { id: 'asc' },
       });
       recipients = families.map((f) => ({ chatId: String(f.telegramId), label: f.name, familyId: f.id }));
     }
@@ -496,23 +505,32 @@ router.post('/broadcast', requireAdmin, async (req: AuthRequest, res) => {
             : 'Нет получателей с привязанным Telegram.',
       });
     }
+    if (offset >= recipients.length) {
+      return res.json({
+        sent: 0, failed: 0, total: recipients.length, offset, nextOffset: recipients.length,
+        done: true, skipped, errors: [], message: 'Все адресаты уже обработаны.', path: BROADCAST_PATH,
+      });
+    }
 
     const token = process.env.SKAZKRAY_BOT_TOKEN || '';
     if (!token) return res.status(500).json({ error: 'Токен бота не настроен на сервере.' });
 
-    // 8 секунд — безопасно для serverless-лимита Vercel; пауза 30 мс между
-    // сообщениями повторяет легаси и держит темп ~33/сек под лимит Bot API.
-    const deadline = Date.now() + 8000;
+    // 24 с при maxDuration 30 с (vercel.json): запас на холодный старт и
+    // запись журнала. Пауза 20 мс держит темп ниже лимита Bot API (~30/сек).
+    const deadline = Date.now() + 24000;
     let sent = 0;
     let failed = 0;
+    let processed = 0;
     let stopped = false;
     const errors: Array<{ recipient: string; error: string }> = [];
-    for (const r of recipients) {
+    for (let i = offset; i < recipients.length; i++) {
       if (Date.now() >= deadline) {
         stopped = true;
         break;
       }
+      const r = recipients[i];
       const result = await TelegramBot.sendMessageDetailed(token, r.chatId, text);
+      processed++;
       if (result.ok) {
         sent++;
         // Журнал исходящих — как TelegramOutbox в легаси: по message_id можно
@@ -535,18 +553,24 @@ router.post('/broadcast', requireAdmin, async (req: AuthRequest, res) => {
         failed++;
         if (errors.length < 5) errors.push({ recipient: r.label, error: result.error ?? 'без описания' });
       }
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await new Promise((resolve) => setTimeout(resolve, 20));
     }
 
+    const nextOffset = offset + processed;
+    const done = nextOffset >= recipients.length;
     res.json({
       sent,
       failed,
       total: recipients.length,
+      offset,
+      nextOffset,
+      done,
+      skipped,
       stopped,
       errors,
       message:
         'Рассылка: отправлено ' + sent + ' из ' + recipients.length +
-        (stopped ? '. Остальные отправьте следующим запуском.' : '.'),
+        (done ? '.' : ', продолжение нужно.'),
       path: BROADCAST_PATH,
     });
   } catch (err) {

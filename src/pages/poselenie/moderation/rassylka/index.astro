@@ -188,32 +188,41 @@ import Base from '../../../../layouts/Base.astro';
         }).join('');
       }
 
-      document.getElementById('sendForm').addEventListener('submit', function (e) {
-        e.preventDefault();
-        hideFlash();
-        var text = textEl.value.trim();
-        if (text === '') { showError('Текст рассылки не может быть пустым.'); return; }
-        var target = targetSel.value;
-        var body = { text: text, target: target };
-        if (target === 'family') body.familyId = Number(familySelect.value);
-        if (target === 'list') body.listId = Number(listSelect.value);
-
-        sendBtn.disabled = true;
-        sendBtn.textContent = 'Отправляем…';
+      // Одна пачка рассылки: сервер отправляет столько, сколько успевает за
+      // свой бюджет времени (24 с), и возвращает nextOffset/done. Повторяем
+      // запрос с offset, пока не done — так список любой длины уходит за одно
+      // нажатие, без ручных повторов и без дублей тем, кто уже получил.
+      function sendBatch(body, totals, onFinally) {
         api('/api/moderation/broadcast', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body)
         })
           .then(function (res) {
-            sendBtn.disabled = false;
-            sendBtn.textContent = 'Отправить';
-            if (!res.ok) { showError(res.data.error || 'Не удалось отправить рассылку.'); return; }
+            if (!res.ok) {
+              onFinally();
+              showError(res.data.error || 'Не удалось отправить рассылку.');
+              return;
+            }
             var d = res.data || {};
-            var msg = d.message || ('Отправлено ' + (d.sent || 0) + ' из ' + (d.total || 0) + '.');
-            if (d.failed) msg += ' Не доставлено: ' + d.failed + '.';
+            totals.sent += Number(d.sent || 0);
+            totals.failed += Number(d.failed || 0);
+            totals.total = Number(d.total || totals.total);
+            totals.skipped = Number(d.skipped || 0);
             if (d.errors && d.errors.length) {
-              msg += ' Причины: ' + d.errors.map(function (e) {
+              totals.errors = (totals.errors || []).concat(d.errors);
+            }
+            if (!d.done && Number(d.nextOffset) > Number(d.offset)) {
+              sendBtn.textContent = 'Отправлено ' + totals.sent + ' из ' + totals.total + '…';
+              sendBatch(Object.assign({}, body, { offset: Number(d.nextOffset) }), totals, onFinally);
+              return;
+            }
+            onFinally();
+            var msg = 'Рассылка: отправлено ' + totals.sent + ' из ' + totals.total + '.';
+            if (totals.failed) msg += ' Не доставлено: ' + totals.failed + '.';
+            if (totals.skipped) msg += ' Пропущено без Telegram: ' + totals.skipped + '.';
+            if (totals.errors && totals.errors.length) {
+              msg += ' Причины: ' + totals.errors.slice(0, 5).map(function (e) {
                 return e.recipient + ' — ' + e.error;
               }).join('; ') + '.';
             }
@@ -221,10 +230,39 @@ import Base from '../../../../layouts/Base.astro';
             loadRecent();
           })
           .catch(function (err) {
-            sendBtn.disabled = false;
-            sendBtn.textContent = 'Отправить';
-            if (!(err && err.auth)) showError('Ошибка связи при отправке.');
+            onFinally();
+            if (!(err && err.auth)) {
+              var part = totals.sent ? ' Успели отправить ' + totals.sent + ' из ' + totals.total + '.' : '';
+              showError('Ошибка связи при отправке.' + part);
+              if (totals.sent) loadRecent();
+            }
           });
+      }
+
+      document.getElementById('sendForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        hideFlash();
+        var text = textEl.value.trim();
+        if (text === '') { showError('Текст рассылки не может быть пустым.'); return; }
+        var target = targetSel.value;
+        var body = { text: text, target: target, offset: 0 };
+        if (target === 'family') body.familyId = Number(familySelect.value);
+        if (target === 'list') body.listId = Number(listSelect.value);
+
+        if (target === 'all' || target === 'list') {
+          var ok = window.confirm(
+            'Отправить сообщение всем адресатам?\n\nПовторное нажатие после завершения создаст дубли — ' +
+            'сообщения уходят сразу всем, повторно не отправляйте.'
+          );
+          if (!ok) return;
+        }
+
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Отправляем…';
+        sendBatch(body, { sent: 0, failed: 0, total: 0, skipped: 0, errors: [] }, function () {
+          sendBtn.disabled = false;
+          sendBtn.textContent = 'Отправить';
+        });
       });
 
       // ── Списки ────────────────────────────────────────────────────────────

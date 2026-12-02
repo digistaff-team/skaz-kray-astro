@@ -157,6 +157,30 @@ export const TelegramBot = {
   },
 
   /**
+   * Переписать текст отправленного сообщения без parse_mode и без клавиатуры.
+   * Нужно для массовой правки рассылки (например замена ссылки): текст в
+   * рассылке уходит как есть, поэтому и при правке разметку не включаем —
+   * иначе символы &, < в тексте сломали бы editMessageText.
+   */
+  async editMessageTextPlain(
+    token: string,
+    chatId: string,
+    messageId: number,
+    text: string,
+  ): Promise<{ ok: boolean; error: string | null }> {
+    if (chatId === '' || !messageId || text === '') {
+      return { ok: false, error: 'пустые параметры' };
+    }
+    const { error } = await callDetailed(token, 'editMessageText', {
+      chat_id: chatId,
+      message_id: messageId,
+      text,
+      disable_web_page_preview: true,
+    });
+    return { ok: error === null, error };
+  },
+
+  /**
    * Переписать сообщение. replyMarkup не передан — кнопки снимаются (пустая
    * клавиатура), это нужно после нажатия кнопки: повторное нажатие бессмысленно.
    */

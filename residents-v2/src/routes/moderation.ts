@@ -769,4 +769,59 @@ router.post('/broadcast/delete', requireAdmin, async (req: AuthRequest, res) => 
   }
 });
 
+// POST /api/moderation/broadcast/edit-text {from, to, sinceId?} — заменить
+// подстроку в уже разосланных сообщениях (например исправить ссылку).
+// Правит записи журнала context='broadcast', текст которых содержит `from`,
+// и синхронно обновляет сами сообщения в Telegram через editMessageText.
+router.post('/broadcast/edit-text', requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const from = String(req.body?.from ?? '');
+    const to = String(req.body?.to ?? '');
+    if (from === '' || to === '') {
+      return res.status(400).json({ error: 'Укажите, что заменять (from) и на что (to).' });
+    }
+    const token = process.env.SKAZKRAY_BOT_TOKEN || '';
+    if (!token) return res.status(500).json({ error: 'Токен бота не настроен на сервере.' });
+
+    const rows = await db.telegramMessage.findMany({
+      where: { context: 'broadcast', text: { contains: from } },
+      orderBy: { id: 'asc' },
+    });
+    if (!rows.length) return res.status(404).json({ error: 'Сообщений с таким текстом не найдено.' });
+
+    let edited = 0;
+    let failed = 0;
+    const errors: Array<{ recipient: string; error: string }> = [];
+
+    for (const row of rows) {
+      if ((row.text ?? '').length === 0) continue;
+      const nextText = String(row.text).split(from).join(to);
+      const result = await TelegramBot.editMessageTextPlain(token, row.chatId, row.messageId, nextText);
+      if (result.ok) {
+        edited++;
+        await db.telegramMessage
+          .update({ where: { id: row.id }, data: { text: nextText.slice(0, 500) } })
+          .catch(() => {});
+      } else {
+        failed++;
+        if (errors.length < 5) {
+          errors.push({ recipient: 'chat ' + row.chatId + ' / msg ' + row.messageId, error: result.error ?? 'без описания' });
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+
+    res.json({
+      total: rows.length,
+      edited,
+      failed,
+      errors,
+      message: 'Заменено: ' + edited + ' из ' + rows.length + (failed ? ', ошибок: ' + failed + '.' : '.'),
+    });
+  } catch (err) {
+    console.error('Broadcast edit text:', err);
+    res.status(500).json({ error: 'Ошибка замены' });
+  }
+});
+
 export { router as moderationRoutes };

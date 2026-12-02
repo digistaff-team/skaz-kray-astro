@@ -531,6 +531,9 @@ import Base from '../../../../layouts/Base.astro';
       background: var(--ground-2); padding: 1rem 1.1rem; margin-top: 1rem;
     }
     .mod-label { display: block; margin: .7rem 0 .2rem; font-weight: 700; font-size: var(--step--1); }
+    /* Атрибут hidden проигрывает классам по специфичности (UA-стиль [hidden]
+       слабее .mod-label/.mod-inline с их display) — возвращаем ему силу. */
+    [hidden] { display: none !important; }
     .mod-label select, .mod-label textarea, .mod-inline input[type="text"], .mod-inline select {
       display: block; width: 100%; margin-top: .25rem;
       padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 8px;

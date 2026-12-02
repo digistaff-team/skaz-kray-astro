@@ -144,6 +144,19 @@ export const TelegramBot = {
   },
 
   /**
+   * Удалить сообщение, отправленное ботом (или пользователем в личке — Bot API
+   * разрешает удалять и входящие в приватном чате в течение 48 часов).
+   */
+  async deleteMessage(token: string, chatId: string, messageId: number): Promise<boolean> {
+    if (chatId === '' || !messageId) return false;
+    const { error } = await callDetailed(token, 'deleteMessage', {
+      chat_id: chatId,
+      message_id: messageId,
+    });
+    return error === null;
+  },
+
+  /**
    * Переписать сообщение. replyMarkup не передан — кнопки снимаются (пустая
    * клавиатура), это нужно после нажатия кнопки: повторное нажатие бессмысленно.
    */

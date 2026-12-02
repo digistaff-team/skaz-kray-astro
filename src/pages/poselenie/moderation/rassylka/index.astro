@@ -67,6 +67,18 @@ import Base from '../../../../layouts/Base.astro';
       </div>
     </section>
 
+    <!-- ── Последние отправленные ─────────────────────────────────────────── -->
+    <section class="mod-card mod-card--wide">
+      <h2 class="mod-h2">Последние отправленные</h2>
+      <p class="app-status" style="margin:.2rem 0 .6rem">
+        Журнал исходящих рассылок. Удалить можно сообщение не старше 48 часов —
+        так работает Bot API.
+      </p>
+      <div id="recentBox">
+        <p class="mod-empty" id="recentLoading">Загружаем журнал…</p>
+      </div>
+    </section>
+
     <!-- ── Редактирование списка ──────────────────────────────────────────── -->
     <section class="mod-card mod-card--wide" id="editListCard" hidden>
       <h2 class="mod-h2">Список: <span id="editListName"></span></h2>
@@ -114,6 +126,8 @@ import Base from '../../../../layouts/Base.astro';
 
       var listsBox = document.getElementById('listsBox');
       var listsLoading = document.getElementById('listsLoading');
+      var recentBox = document.getElementById('recentBox');
+      var recentLoading = document.getElementById('recentLoading');
       var editCard = document.getElementById('editListCard');
       var editName = document.getElementById('editListName');
       var membersBox = document.getElementById('membersBox');
@@ -204,6 +218,7 @@ import Base from '../../../../layouts/Base.astro';
               }).join('; ') + '.';
             }
             showDone(msg);
+            loadRecent();
           })
           .catch(function (err) {
             sendBtn.disabled = false;
@@ -252,6 +267,63 @@ import Base from '../../../../layouts/Base.astro';
             if (res.data && res.data.list) openList(res.data.list.id);
           });
         }).catch(function () { showError('Ошибка связи.'); });
+      });
+
+      // ── Журнал последних отправленных ─────────────────────────────────────
+
+      function fmtTime(v) {
+        if (!v) return '';
+        var d = new Date(v);
+        if (isNaN(d.getTime())) return '';
+        return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' +
+          ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+      }
+
+      function loadRecent() {
+        return api('/api/moderation/broadcast/recent').then(function (res) {
+          if (recentLoading) recentLoading.hidden = true;
+          if (!res.ok) {
+            recentBox.innerHTML = '<p class="mod-empty">Не удалось загрузить журнал.</p>';
+            return;
+          }
+          var items = (res.data && res.data.messages) || [];
+          if (!items.length) {
+            recentBox.innerHTML = '<p class="mod-empty">Рассылок ещё не было.</p>';
+            return;
+          }
+          recentBox.innerHTML = items.map(function (m) {
+            return '<div class="list-row">' +
+              '<span><b>' + esc(m.recipient) + '</b> <span class="mod-meta">· ' + fmtTime(m.createdAt) +
+              '</span><br><span class="recent-text">' + esc(m.text) + '</span></span>' +
+              '<button type="button" class="res-btn res-btn--ghost js-delete-msg" data-chat="' + esc(m.chatId) +
+              '" data-msg="' + m.messageId + '">Удалить</button>' +
+            '</div>';
+          }).join('');
+        }).catch(function (err) {
+          if (recentLoading) recentLoading.hidden = true;
+          if (!(err && err.auth)) {
+            recentBox.innerHTML = '<p class="mod-empty">Не удалось загрузить журнал.</p>';
+          }
+        });
+      }
+
+      recentBox.addEventListener('click', function (e) {
+        var btn = e.target.closest('.js-delete-msg');
+        if (!btn) return;
+        if (!window.confirm('Удалить это сообщение из Telegram?')) return;
+        btn.disabled = true;
+        api('/api/moderation/broadcast/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chatId: btn.getAttribute('data-chat'),
+            messageId: Number(btn.getAttribute('data-msg'))
+          })
+        }).then(function (res) {
+          if (!res.ok) { btn.disabled = false; showError(res.data.error || 'Не удалось удалить сообщение.'); return; }
+          showDone('Сообщение удалено из Telegram.');
+          loadRecent();
+        }).catch(function () { btn.disabled = false; showError('Ошибка связи.'); });
       });
 
       function reloadLists() {
@@ -427,6 +499,7 @@ import Base from '../../../../layouts/Base.astro';
       // ── Старт ─────────────────────────────────────────────────────────────
 
       syncTargetRows();
+      loadRecent();
       reloadLists().then(function () {
         if (!familySelect.options.length) {
           familySelect.innerHTML = '<option value="0">— нет семей с Telegram —</option>';
@@ -474,6 +547,7 @@ import Base from '../../../../layouts/Base.astro';
     .list-row:last-child { border-bottom: 0; }
     .list-row .res-btn { margin-top: 0; padding: .3rem .8rem; font-size: .82rem; }
     .mod-meta { font-size: var(--step--1); color: var(--muted); }
+    .recent-text { font-size: var(--step--1); color: var(--muted); display: block; max-width: 60ch; }
     .mod-empty { color: var(--muted); font-style: italic; }
     .res-flash--success { background: #e8f5e9; border: 1px solid #a5d6a7; color: #1b5e20; }
   </style>

@@ -451,15 +451,15 @@ router.post('/broadcast', requireAdmin, async (req: AuthRequest, res) => {
       return res.status(400).json({ error: 'Неизвестный получатель рассылки.' });
     }
 
-    // Адресат — {chatId, familyName}; у чата familyId = 0.
-    let recipients: Array<{ chatId: string; label: string }> = [];
+    // Адресат — {chatId, label, familyId}; у чата familyId = null.
+    let recipients: Array<{ chatId: string; label: string; familyId: number | null }> = [];
     if (target === 'family') {
       const id = Number(req.body?.familyId);
       const family = id ? await db.family.findUnique({ where: { id } }) : null;
       if (!family || family.status !== 'active' || family.telegramId === null) {
         return res.status(400).json({ error: 'У выбранного получателя нет привязанного Telegram.' });
       }
-      recipients = [{ chatId: String(family.telegramId), label: family.name }];
+      recipients = [{ chatId: String(family.telegramId), label: family.name, familyId: family.id }];
     } else if (target === 'list') {
       const listId = Number(req.body?.listId);
       if (!listId) return res.status(400).json({ error: 'Не указан список адресатов.' });
@@ -475,17 +475,17 @@ router.post('/broadcast', requireAdmin, async (req: AuthRequest, res) => {
           })
         : [];
       recipients = [
-        ...families.map((f) => ({ chatId: String(f.telegramId), label: f.name })),
+        ...families.map((f) => ({ chatId: String(f.telegramId), label: f.name, familyId: f.id })),
         ...list.members
           .filter((m) => m.chatId !== null)
-          .map((m) => ({ chatId: String(m.chatId), label: m.chatTitle || 'чат' })),
+          .map((m) => ({ chatId: String(m.chatId), label: m.chatTitle || 'чат', familyId: null })),
       ];
     } else {
       const families = await db.family.findMany({
         where: { status: 'active', telegramId: { not: null } },
         orderBy: { name: 'asc' },
       });
-      recipients = families.map((f) => ({ chatId: String(f.telegramId), label: f.name }));
+      recipients = families.map((f) => ({ chatId: String(f.telegramId), label: f.name, familyId: f.id }));
     }
 
     if (!recipients.length) {
@@ -515,6 +515,22 @@ router.post('/broadcast', requireAdmin, async (req: AuthRequest, res) => {
       const result = await TelegramBot.sendMessageDetailed(token, r.chatId, text);
       if (result.ok) {
         sent++;
+        // Журнал исходящих — как TelegramOutbox в легаси: по message_id можно
+        // удалить отправленное (кнопка «удалить» на странице рассылки).
+        if (result.messageId) {
+          await db.telegramMessage
+            .create({
+              data: {
+                chatId: r.chatId,
+                messageId: result.messageId,
+                familyId: r.familyId,
+                context: 'broadcast',
+                kind: 'send',
+                text: text.slice(0, 500),
+              },
+            })
+            .catch((e) => console.error('broadcast outbox:', e instanceof Error ? e.message : String(e)));
+        }
       } else {
         failed++;
         if (errors.length < 5) errors.push({ recipient: r.label, error: result.error ?? 'без описания' });
@@ -691,6 +707,64 @@ router.post('/broadcast/lists/:id', requireAdmin, async (req: AuthRequest, res) 
     return res.status(400).json({ error: 'Неизвестное действие' });
   } catch (err) {
     console.error('Broadcast list update:', err);
+    res.status(500).json({ error: 'Ошибка' });
+  }
+});
+
+// GET /api/moderation/broadcast/recent — последние исходящие рассылки
+// (журнал telegram_messages), чтобы админ мог удалить ошибочное сообщение.
+router.get('/broadcast/recent', requireAdmin, async (_req: AuthRequest, res) => {
+  try {
+    const rows = await db.telegramMessage.findMany({
+      where: { context: 'broadcast' },
+      orderBy: { id: 'desc' },
+      take: 30,
+    });
+    const familyIds = [...new Set(rows.map((r) => r.familyId).filter((v): v is number => v !== null))];
+    const families = familyIds.length
+      ? await db.family.findMany({ where: { id: { in: familyIds } }, select: { id: true, name: true } })
+      : [];
+    const nameById = new Map(families.map((f) => [f.id, f.name]));
+
+    res.json({
+      messages: rows.map((r) => ({
+        id: r.id,
+        chatId: r.chatId,
+        messageId: r.messageId,
+        recipient: r.familyId ? nameById.get(r.familyId) ?? 'семья ' + r.familyId : 'чат ' + r.chatId,
+        text: r.text ?? '',
+        createdAt: r.createdAt,
+      })),
+    });
+  } catch (err) {
+    console.error('Broadcast recent:', err);
+    res.status(500).json({ error: 'Ошибка' });
+  }
+});
+
+// POST /api/moderation/broadcast/delete {chatId, messageId} — удалить сообщение
+// из Telegram и отметку в журнале. Ошибка Bot API возвращается как есть.
+router.post('/broadcast/delete', requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const chatId = String(req.body?.chatId ?? '');
+    const messageId = Number(req.body?.messageId);
+    if (chatId === '' || !messageId) return res.status(400).json({ error: 'Не указано сообщение' });
+
+    const token = process.env.SKAZKRAY_BOT_TOKEN || '';
+    if (!token) return res.status(500).json({ error: 'Токен бота не настроен на сервере.' });
+
+    const ok = await TelegramBot.deleteMessage(token, chatId, messageId);
+    if (!ok) {
+      return res.status(502).json({
+        error: 'Telegram не удалил сообщение: возможно, прошло больше 48 часов или оно уже удалено.',
+      });
+    }
+    await db.telegramMessage
+      .deleteMany({ where: { chatId, messageId, context: 'broadcast' } })
+      .catch(() => {});
+    res.json({ message: 'Сообщение удалено' });
+  } catch (err) {
+    console.error('Broadcast delete:', err);
     res.status(500).json({ error: 'Ошибка' });
   }
 });

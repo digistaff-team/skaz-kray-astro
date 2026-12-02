@@ -7,37 +7,54 @@ import Base from '../../../layouts/Base.astro';
       <img class="app-logo" src="/images/Logo_SK_204x204.png" alt="" width="56" height="56" />
       <div class="app-hello">
         <b>Сказочный Край</b>
-        <span>модерация портала</span>
+        <span>админ-панель портала</span>
       </div>
     </header>
 
     <div class="mod-back">
       <a href="/poselenie/">← На главную</a>
+      <span class="mod-nav" id="modNavAdmin" hidden>
+        <a href="/poselenie/moderation/">Модерация</a>
+        <a href="/poselenie/moderation/razdely/">Разделы</a>
+        <a href="/poselenie/moderation/rassylka/">Рассылка</a>
+      </span>
     </div>
 
     <h1>Очередь модерации</h1>
     <p class="app-status" id="modStatus" role="status">Загружаем данные…</p>
 
     <div id="modContent" hidden>
+      <!-- Заявки на регистрацию -->
       <section class="mod-section">
-        <h2>Заявки семей (<span id="cntFamilies">0</span>)</h2>
-        <ul id="listFamilies" class="mod-list"></ul>
-        <p class="mod-empty" id="emptyFamilies" hidden>Нет ожидающих заявок.</p>
+        <h2>Заявки на регистрацию (<span id="cntFamilies">0</span>)</h2>
+        <div id="listFamilies" class="mod-list"></div>
+        <p class="mod-empty" id="emptyFamilies" hidden>Новых заявок нет.</p>
       </section>
 
+      <!-- Дневники на проверке -->
       <section class="mod-section">
-        <h2>Дневники (<span id="cntEntries">0</span>)</h2>
-        <ul id="listEntries" class="mod-list"></ul>
+        <h2>Записи дневника на проверке (<span id="cntEntries">0</span>)</h2>
+        <div id="listEntries" class="mod-list"></div>
         <p class="mod-empty" id="emptyEntries" hidden>Нет записей на проверке.</p>
       </section>
 
+      <!-- Товары ярмарки -->
       <section class="mod-section">
-        <h2>Ярмарка (<span id="cntProducts">0</span>)</h2>
-        <ul id="listProducts" class="mod-list"></ul>
-        <p class="mod-empty" id="emptyProducts" hidden>Нет объявлений на проверке.</p>
+        <h2>Товары/услуги на проверке (<span id="cntProducts">0</span>)</h2>
+        <div id="listProducts" class="mod-list"></div>
+        <p class="mod-empty" id="emptyProducts" hidden>Нет товаров на проверке.</p>
+      </section>
+
+      <!-- Семьи: сброс пароля -->
+      <section class="mod-section">
+        <h2>Семьи (сброс пароля)</h2>
+        <div id="listActive" class="mod-list mod-list--compact"></div>
+        <p class="mod-empty" id="emptyActive" hidden>Активных семей нет.</p>
       </section>
     </div>
 
+    <!-- Одноразовый пароль после сброса: показывается один раз, как в легаси -->
+    <div class="res-flash res-flash--success" id="modPassword" hidden></div>
     <div class="res-flash res-flash--error" id="modError" hidden></div>
   </div>
 
@@ -47,25 +64,52 @@ import Base from '../../../layouts/Base.astro';
       var statusEl = document.getElementById('modStatus');
       var contentEl = document.getElementById('modContent');
       var errorBox = document.getElementById('modError');
+      var passBox = document.getElementById('modPassword');
+      var navAdmin = document.getElementById('modNavAdmin');
+      var role = '';
 
-      function token() {
-        try { return window.sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
-      }
       function authHeaders() {
-        var t = token();
+        var t = '';
+        try { t = window.sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
         return t ? { Authorization: 'Bearer ' + t } : {};
       }
       function show(msg) { if (statusEl) statusEl.textContent = msg; }
       function showError(msg) {
-        if (errorBox) { errorBox.textContent = msg; errorBox.hidden = false; }
+        if (!errorBox) return;
+        errorBox.textContent = msg;
+        errorBox.hidden = false;
+      }
+      function hideError() { if (errorBox) errorBox.hidden = true; }
+      function showPassword(msg) {
+        if (!passBox) return;
+        passBox.textContent = msg;
+        passBox.hidden = false;
       }
       function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
           return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
         });
       }
+      function fmtDate(v) {
+        if (!v) return '';
+        var d = new Date(v);
+        if (isNaN(d.getTime())) return '';
+        return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear();
+      }
+      function nl2br(s) {
+        return esc(s).replace(/\r?\n/g, '<br>');
+      }
+      // Фото: tg:<file_id> → превью из канала, локальный путь → /poselenie/uploads.
+      function imgUrl(path, thumb) {
+        path = String(path || '');
+        if (path.indexOf('tg:') === 0) {
+          var id = path.slice(3);
+          return thumb ? '/tg-media/w240/' + id + '.jpg' : '/tg-media/' + id + '.jpg';
+        }
+        return '/poselenie/uploads/' + path.replace(/^\/+/, '');
+      }
 
-      // Ответ вида 401/403 разбираем один раз и уводим на вход, если сессии нет.
+      // Один обработчик ответов: 401 → вход, 403 → сообщение о правах.
       function api(url, opts) {
         opts = opts || {};
         opts.credentials = 'include';
@@ -82,96 +126,220 @@ import Base from '../../../layouts/Base.astro';
         });
       }
 
-      // Тип очереди → поле id в теле запроса и заголовок карточки.
-      var KINDS = {
-        family: { idKey: 'familyId', title: function (it) { return it.name; }, sub: 'семья на регистрации' },
-        entry: { idKey: 'entryId', title: function (it) { return it.title; }, sub: 'дневник' },
-        product: { idKey: 'productId', title: function (it) { return it.title; }, sub: 'ярмарка' }
-      };
-
-      function renderKind(kind, items) {
-        var k = KINDS[kind];
-        var listEl = document.getElementById('list' + kind.charAt(0).toUpperCase() + kind.slice(1) + 's');
-        var emptyEl = document.getElementById('empty' + kind.charAt(0).toUpperCase() + kind.slice(1) + 's');
-        var cntEl = document.getElementById('cnt' + kind.charAt(0).toUpperCase() + kind.slice(1) + 's');
-        if (!listEl) return;
-        if (cntEl) cntEl.textContent = String((items || []).length);
-        if (!items || !items.length) {
-          listEl.innerHTML = '';
+      function removeCard(btn) {
+        var card = btn.closest('.mod-card');
+        var host = btn.closest('.mod-list');
+        if (card) card.parentNode.removeChild(card);
+        // Пустое состояние и счётчик пересчитываем по факту.
+        if (host && host.children.length === 0) {
+          var emptyId = host.getAttribute('data-empty');
+          var emptyEl = emptyId ? document.getElementById(emptyId) : null;
           if (emptyEl) emptyEl.hidden = false;
-          return;
         }
-        if (emptyEl) emptyEl.hidden = true;
-        listEl.innerHTML = items.map(function (it) {
-          var date = it.createdAt ? String(it.createdAt).slice(0, 10) : '';
-          return '<li class="mod-item">' +
-            '<div class="mod-item-body">' +
-              '<b>' + esc(k.title(it) || '(без названия)') + '</b>' +
-              '<span>' + esc(k.sub) + (date ? ' · ' + esc(date) : '') + '</span>' +
-            '</div>' +
-            '<div class="mod-actions">' +
-              '<button type="button" class="res-btn js-approve" data-kind="' + kind + '" data-id="' + it.id + '">Принять</button>' +
-              '<button type="button" class="res-btn res-btn--ghost js-reject" data-kind="' + kind + '" data-id="' + it.id + '">Отклонить</button>' +
-            '</div>' +
-          '</li>';
+        var cntId = host ? host.getAttribute('data-cnt') : '';
+        var cntEl = cntId ? document.getElementById(cntId) : null;
+        if (cntEl) cntEl.textContent = String(Math.max(0, Number(cntEl.textContent) - 1));
+      }
+
+      function disabled(btn) { btn.disabled = true; }
+      function enabled(btn) { btn.disabled = false; }
+
+      // ── Рендер секций ───────────────────────────────────────────────────────
+
+      function cardActions(html) {
+        return '<div class="mod-actions">' + html + '</div>';
+      }
+
+      function renderFamilies(items) {
+        var host = document.getElementById('listFamilies');
+        var cnt = document.getElementById('cntFamilies');
+        var empty = document.getElementById('emptyFamilies');
+        if (cnt) cnt.textContent = String(items.length);
+        if (!items.length) { if (empty) empty.hidden = false; return; }
+        if (empty) empty.hidden = true;
+        host.innerHTML = items.map(function (f) {
+          return '<article class="mod-card mod-card--family">' +
+            '<div class="mod-head"><b>' + esc(f.name) + '</b> <span class="mod-meta">' + esc(f.email) +
+            (f.createdAt ? ' · ' + fmtDate(f.createdAt) : '') + '</span></div>' +
+            cardActions(
+              '<button type="button" class="res-btn js-family-approve" data-id="' + f.id + '">Одобрить</button>' +
+              '<button type="button" class="res-btn res-btn--ghost js-family-reject" data-id="' + f.id + '">Отклонить</button>'
+            ) +
+          '</article>';
         }).join('');
       }
 
-      // Принять/отклонить: POST /api/moderation/<kind>/<action> c полем id.
-      function act(kind, action, id, btn) {
-        var k = KINDS[kind];
-        var body = {};
-        body[k.idKey] = id;
-        if (action === 'reject' && kind !== 'family') body.reason = '';
-        btn.disabled = true;
-        api('/api/moderation/' + kind + '/' + action, {
+      function renderEntries(items) {
+        var host = document.getElementById('listEntries');
+        var cnt = document.getElementById('cntEntries');
+        var empty = document.getElementById('emptyEntries');
+        if (cnt) cnt.textContent = String(items.length);
+        if (!items.length) { if (empty) empty.hidden = false; return; }
+        if (empty) empty.hidden = true;
+        host.innerHTML = items.map(function (e) {
+          var photos = '';
+          if (e.images && e.images.length) {
+            photos = '<div class="mod-photos">' + e.images.map(function (img) {
+              return '<a href="' + imgUrl(img.path, false) + '" target="_blank" rel="noopener">' +
+                '<img src="' + imgUrl(img.path, true) + '" alt="" loading="lazy"></a>';
+            }).join('') + '</div>';
+          }
+          return '<article class="mod-card">' +
+            '<div class="mod-head"><b>' + esc(e.title) + '</b> <span class="mod-meta">— ' + esc(e.familyName) +
+            (e.createdAt ? ' · ' + fmtDate(e.createdAt) : '') + '</span></div>' +
+            '<p class="mod-text">' + nl2br(e.body) + '</p>' + photos +
+            cardActions(
+              '<button type="button" class="res-btn js-entry-approve" data-id="' + e.id + '">Опубликовать</button>' +
+              '<input type="text" class="mod-reason" placeholder="причина отклонения" maxlength="500">' +
+              '<button type="button" class="res-btn res-btn--ghost js-entry-reject" data-id="' + e.id + '">Отклонить</button>'
+            ) +
+          '</article>';
+        }).join('');
+      }
+
+      function renderProducts(items) {
+        var host = document.getElementById('listProducts');
+        var cnt = document.getElementById('cntProducts');
+        var empty = document.getElementById('emptyProducts');
+        if (cnt) cnt.textContent = String(items.length);
+        if (!items.length) { if (empty) empty.hidden = false; return; }
+        if (empty) empty.hidden = true;
+        host.innerHTML = items.map(function (p) {
+          var price = (p.price || '') + (p.unit ? ' / ' + p.unit : '');
+          var photos = '';
+          if (p.images && p.images.length) {
+            photos = '<div class="mod-photos">' + p.images.map(function (img) {
+              return '<a href="' + imgUrl(img.path, false) + '" target="_blank" rel="noopener">' +
+                '<img src="' + imgUrl(img.path, true) + '" alt="" loading="lazy"></a>';
+            }).join('') + '</div>';
+          }
+          return '<article class="mod-card">' +
+            '<div class="mod-head"><b>' + esc(p.title) + '</b> <span class="mod-meta">— ' + esc(p.familyName) +
+            (p.createdAt ? ' · ' + fmtDate(p.createdAt) : '') + '</span></div>' +
+            '<p class="mod-text">' + nl2br(p.description) + '</p>' +
+            '<p class="mod-meta">' + (price ? esc(price) + ' · ' : '') + 'Контакт: ' + esc(p.contact) + '</p>' + photos +
+            cardActions(
+              '<button type="button" class="res-btn js-product-approve" data-id="' + p.id + '">Опубликовать</button>' +
+              '<input type="text" class="mod-reason" placeholder="причина отклонения" maxlength="500">' +
+              '<button type="button" class="res-btn res-btn--ghost js-product-reject" data-id="' + p.id + '">Отклонить</button>'
+            ) +
+          '</article>';
+        }).join('');
+      }
+
+      function renderActiveFamilies(items) {
+        var host = document.getElementById('listActive');
+        var empty = document.getElementById('emptyActive');
+        if (!host) return;
+        if (!items.length) { if (empty) empty.hidden = false; return; }
+        if (empty) empty.hidden = true;
+        host.innerHTML = items.map(function (f) {
+          var man = role === 'admin' || (f.role !== 'editor' && f.role !== 'admin');
+          return '<article class="mod-card mod-card--compact">' +
+            '<div class="mod-head">' + esc(f.name) + ' <span class="mod-meta">— ' + esc(f.email) + '</span></div>' +
+            (man
+              ? cardActions('<button type="button" class="res-btn res-btn--ghost js-reset-pass" data-id="' + f.id + '" data-name="' + esc(f.name) + '">Сбросить пароль</button>')
+              : '<span class="mod-meta">только администратор</span>') +
+          '</article>';
+        }).join('');
+      }
+
+      // ── Действия ────────────────────────────────────────────────────────────
+
+      function post(url, body, btn) {
+        if (btn) disabled(btn);
+        return api(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
-        })
-          .then(function (res) {
-            if (!res.ok) { showError(res.data.error || 'Не удалось сохранить решение.'); btn.disabled = false; return; }
-            var li = btn.closest('.mod-item');
-            var list = btn.closest('.mod-list');
-            if (li) li.remove();
-            // Пересчитываем счётчик по факту: остались ли ещё карточки.
-            var ulId = list ? list.id : '';
-            var kindKey = ulId.replace(/^list/, '').replace(/s$/, '');
-            var cntEl = document.getElementById('cnt' + kindKey + 's');
-            if (cntEl) cntEl.textContent = String(Math.max(0, Number(cntEl.textContent) - 1));
-            if (list && !list.children.length) {
-              var emptyEl = document.getElementById('empty' + kindKey + 's');
-              if (emptyEl) emptyEl.hidden = false;
-            }
-          })
-          .catch(function (err) {
-            if (err && err.auth) return;
-            showError('Ошибка связи при сохранении.');
-            btn.disabled = false;
-          });
+          body: JSON.stringify(body || {})
+        }).then(function (res) {
+          if (btn) enabled(btn);
+          if (!res.ok) {
+            showError(res.data.error || 'Не удалось сохранить решение.');
+            return null;
+          }
+          hideError();
+          return res.data;
+        }).catch(function (err) {
+          if (btn) enabled(btn);
+          if (err && err.auth) return null;
+          showError('Ошибка связи при сохранении.');
+          return null;
+        });
       }
 
       contentEl.addEventListener('click', function (e) {
-        var btn = e.target.closest('.js-approve, .js-reject');
+        var btn = e.target.closest('button[data-id]');
         if (!btn) return;
-        act(btn.getAttribute('data-kind'), btn.classList.contains('js-approve') ? 'approve' : 'reject',
-          Number(btn.getAttribute('data-id')), btn);
+        var id = Number(btn.getAttribute('data-id'));
+
+        if (btn.classList.contains('js-family-approve')) {
+          post('/api/moderation/family/approve', { familyId: id }, btn).then(function (d) {
+            if (d) removeCard(btn);
+          });
+        } else if (btn.classList.contains('js-family-reject')) {
+          post('/api/moderation/family/reject', { familyId: id }, btn).then(function (d) {
+            if (d) removeCard(btn);
+          });
+        } else if (btn.classList.contains('js-entry-approve')) {
+          post('/api/moderation/entry/approve', { entryId: id }, btn).then(function (d) {
+            if (d) removeCard(btn);
+          });
+        } else if (btn.classList.contains('js-entry-reject')) {
+          var eCard = btn.closest('.mod-card');
+          var eReason = eCard ? eCard.querySelector('.mod-reason') : null;
+          post('/api/moderation/entry/reject', { entryId: id, reason: eReason ? eReason.value : '' }, btn)
+            .then(function (d) { if (d) removeCard(btn); });
+        } else if (btn.classList.contains('js-product-approve')) {
+          post('/api/moderation/product/approve', { productId: id }, btn).then(function (d) {
+            if (d) removeCard(btn);
+          });
+        } else if (btn.classList.contains('js-product-reject')) {
+          var pCard = btn.closest('.mod-card');
+          var pReason = pCard ? pCard.querySelector('.mod-reason') : null;
+          post('/api/moderation/product/reject', { productId: id, reason: pReason ? pReason.value : '' }, btn)
+            .then(function (d) { if (d) removeCard(btn); });
+        } else if (btn.classList.contains('js-reset-pass')) {
+          var name = btn.getAttribute('data-name') || '';
+          // Пароль показывается один раз: предупреждаем до запроса, как легаси.
+          if (!window.confirm('Сбросить пароль: ' + name + '?')) return;
+          post('/api/moderation/family/reset-password', { familyId: id }, btn).then(function (d) {
+            if (d && d.password) {
+              showPassword('Новый пароль для «' + name + '»: ' + d.password + ' — передайте его семье.');
+            } else if (d) {
+              showPassword('Пароль сброшен.');
+            }
+          });
+        }
       });
+
+      // ── Загрузка ────────────────────────────────────────────────────────────
 
       api('/api/moderation')
         .then(function (res) {
           if (res.status === 403) {
-            show('Нет доступа: страница только для ролей editor и admin.');
+            show('Нет доступа: панель только для ролей editor и admin.');
             showError('Ваш аккаунт не имеет прав модератора. Обратитесь к администратору поселения.');
             return;
           }
           if (!res.ok) { show('Не удалось загрузить очередь.'); return; }
-          show('');
+          show('Обновлено: ' + new Date().toLocaleString('ru-RU'));
           contentEl.hidden = false;
+
           var d = res.data || {};
-          renderKind('family', d.families);
-          renderKind('entry', d.entries);
-          renderKind('product', d.products);
+          role = (d.me && d.me.role) || '';
+          if (role === 'admin' && navAdmin) navAdmin.hidden = false;
+
+          renderFamilies(d.families || []);
+          renderEntries(d.entries || []);
+          renderProducts(d.products || []);
+          renderActiveFamilies(d.activeFamilies || []);
+
+          // Пустые состояния для компактного списка семей.
+          var activeHost = document.getElementById('listActive');
+          if (activeHost) {
+            activeHost.setAttribute('data-empty', 'emptyActive');
+          }
         })
         .catch(function (err) {
           if (err && err.auth) return;
@@ -181,30 +349,36 @@ import Base from '../../../layouts/Base.astro';
   </script>
 
   <style>
-    .mod { max-width: 52rem; padding-bottom: 3rem; }
+    .mod { max-width: 56rem; padding-bottom: 3rem; }
     .mod .app-head { display: flex; align-items: center; gap: 8px; padding: 1.25rem 4px 16px; }
     .mod .app-logo { width: 48px; height: 48px; border-radius: 10px; flex: none; }
     .mod .app-hello { display: flex; flex-direction: column; line-height: 1.2; }
     .mod .app-hello b { font-family: var(--font-head); font-weight: 700; font-size: 20px; color: #036844; }
     .mod .app-hello span { font-size: 13px; color: var(--muted); }
-    .mod-back { margin: .2rem 0 1rem; font-size: var(--step--1); }
+    .mod-back { margin: .2rem 0 1rem; font-size: var(--step--1); display: flex; gap: 1rem; flex-wrap: wrap; }
+    .mod-nav { display: flex; gap: 1rem; }
     .mod h1 { font-size: var(--step-2); margin: .2rem 0 .4rem; }
     .mod h2 { font-size: var(--step-1); margin: 1.8rem 0 .7rem; }
     .app-status { color: var(--muted); font-size: var(--step-1); }
-    .mod-list { display: flex; flex-direction: column; gap: .7rem; padding: 0; margin: 0; list-style: none; }
-    .mod-item {
-      display: flex; justify-content: space-between; align-items: center; gap: 1rem;
-      padding: .8rem 1rem; border: 1px solid var(--line); border-radius: var(--radius);
-      background: var(--ground-2);
+    .mod-list { display: flex; flex-direction: column; gap: .8rem; }
+    .mod-card {
+      border: 1px solid var(--line); border-radius: var(--radius);
+      background: var(--ground-2); padding: .9rem 1rem;
     }
-    .mod-item-body { display: flex; flex-direction: column; line-height: 1.3; }
-    .mod-item-body span { font-size: var(--step--1); color: var(--muted); }
-    .mod-actions { display: flex; gap: .5rem; flex: none; }
+    .mod-card--compact { padding: .6rem .9rem; }
+    .mod-card--compact .mod-actions { margin-top: .3rem; }
+    .mod-head { line-height: 1.4; }
+    .mod-meta { font-size: var(--step--1); color: var(--muted); }
+    .mod-text { margin: .5rem 0; font-size: var(--step-0); }
+    .mod-photos { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0; }
+    .mod-photos img { width: 110px; height: 82px; object-fit: cover; border-radius: 8px; display: block; }
+    .mod-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .7rem; }
+    .mod-actions .res-btn { margin-top: 0; padding: .35rem .9rem; font-size: .85rem; }
+    .mod-reason {
+      flex: 1; min-width: 180px; max-width: 22rem;
+      padding: .35rem .6rem; border: 1px solid var(--line); border-radius: 8px;
+      font: inherit; font-size: .85rem;
+    }
     .mod-empty { color: var(--muted); font-size: var(--step-1); font-style: italic; }
-    .mod-item .res-btn { padding: .35rem .9rem; font-size: .85rem; margin-top: 0; }
-    @media (max-width: 480px) {
-      .mod-item { flex-direction: column; align-items: stretch; }
-      .mod-actions { justify-content: flex-end; }
-    }
   </style>
 </Base>

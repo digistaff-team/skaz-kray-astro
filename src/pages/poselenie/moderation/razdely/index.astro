@@ -1,0 +1,157 @@
+---
+import Base from '../../../../layouts/Base.astro';
+---
+<Base title="Разделы приложения — модерация" noindex>
+  <div class="wrap mod">
+    <header class="app-head">
+      <img class="app-logo" src="/images/Logo_SK_204x204.png" alt="" width="56" height="56" />
+      <div class="app-hello">
+        <b>Сказочный Край</b>
+        <span>админ-панель портала</span>
+      </div>
+    </header>
+
+    <div class="mod-back">
+      <a href="/poselenie/">← На главную</a>
+      <span class="mod-nav">
+        <a href="/poselenie/moderation/">Модерация</a>
+        <a href="/poselenie/moderation/razdely/">Разделы</a>
+        <a href="/poselenie/moderation/rassylka/">Рассылка</a>
+      </span>
+    </div>
+
+    <h1>Разделы приложения</h1>
+    <p class="app-status">
+      Управление сайтом — только для администратора. Выключенный раздел исчезает
+      из плиток на главной и из меню. «Наше поместье» — базовый раздел, его
+      выключить нельзя.
+    </p>
+
+    <div class="mod-card" id="sectionsCard">
+      <p class="mod-empty" id="sectionsLoading">Загружаем разделы…</p>
+      <div id="sectionsList"></div>
+    </div>
+
+    <div class="res-flash res-flash--error" id="modError" hidden></div>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var TOKEN_KEY = 'skazV2Token';
+      var listEl = document.getElementById('sectionsList');
+      var loadingEl = document.getElementById('sectionsLoading');
+      var errorBox = document.getElementById('modError');
+
+      function authHeaders() {
+        var t = '';
+        try { t = window.sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
+        return t ? { Authorization: 'Bearer ' + t } : {};
+      }
+      function showError(msg) {
+        if (!errorBox) return;
+        errorBox.textContent = msg;
+        errorBox.hidden = false;
+      }
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+        });
+      }
+
+      function api(url, opts) {
+        opts = opts || {};
+        opts.credentials = 'include';
+        opts.cache = 'no-store';
+        opts.headers = Object.assign({}, authHeaders(), opts.headers || {});
+        return fetch(url, opts).then(function (r) {
+          if (r.status === 401) {
+            window.location.replace('/poselenie/vhod/');
+            return Promise.reject({ auth: true });
+          }
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            return { status: r.status, ok: r.ok, data: d };
+          });
+        });
+      }
+
+      function row(s) {
+        return '<div class="sec-row">' +
+          '<span><b>' + esc(s.title) + '</b> — ' + (s.enabled ? 'показывается' : 'скрыт') + '</span>' +
+          '<button type="button" class="res-btn' + (s.enabled ? ' res-btn--ghost' : '') +
+          ' js-toggle" data-key="' + esc(s.key) + '" data-enabled="' + (s.enabled ? '1' : '0') + '">' +
+          (s.enabled ? 'Выключить' : 'Включить') + '</button>' +
+        '</div>';
+      }
+
+      function render(items) {
+        if (loadingEl) loadingEl.hidden = true;
+        listEl.innerHTML = items.map(row).join('');
+      }
+
+      listEl.addEventListener('click', function (e) {
+        var btn = e.target.closest('.js-toggle');
+        if (!btn) return;
+        var key = btn.getAttribute('data-key');
+        var next = btn.getAttribute('data-enabled') === '1' ? false : true;
+        btn.disabled = true;
+        api('/api/moderation/sections/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: key, enabled: next })
+        })
+          .then(function (res) {
+            btn.disabled = false;
+            if (!res.ok) { showError(res.data.error || 'Не удалось переключить раздел.'); return; }
+            // Перерисовываем по факту, без полной перезагрузки.
+            api('/api/moderation/sections').then(function (r2) {
+              if (r2.ok) render((r2.data && r2.data.sections) || []);
+            });
+          })
+          .catch(function (err) {
+            btn.disabled = false;
+            if (!(err && err.auth)) showError('Ошибка связи. Обновите страницу.');
+          });
+      });
+
+      api('/api/moderation/sections')
+        .then(function (res) {
+          if (res.status === 403) {
+            showError('Раздел доступен только администратору сайта.');
+            if (loadingEl) loadingEl.textContent = 'Нет доступа.';
+            return;
+          }
+          if (!res.ok) {
+            showError(res.data.error || 'Не удалось загрузить разделы.');
+            if (loadingEl) loadingEl.textContent = 'Не удалось загрузить разделы.';
+            return;
+          }
+          render((res.data && res.data.sections) || []);
+        })
+        .catch(function (err) {
+          if (err && err.auth) return;
+          if (loadingEl) loadingEl.textContent = 'Не удалось загрузить разделы.';
+        });
+    })();
+  </script>
+
+  <style>
+    .mod { max-width: 52rem; padding-bottom: 3rem; }
+    .mod .app-head { display: flex; align-items: center; gap: 8px; padding: 1.25rem 4px 16px; }
+    .mod .app-logo { width: 48px; height: 48px; border-radius: 10px; flex: none; }
+    .mod .app-hello { display: flex; flex-direction: column; line-height: 1.2; }
+    .mod .app-hello b { font-family: var(--font-head); font-weight: 700; font-size: 20px; color: #036844; }
+    .mod .app-hello span { font-size: 13px; color: var(--muted); }
+    .mod-back { margin: .2rem 0 1rem; font-size: var(--step--1); display: flex; gap: 1rem; flex-wrap: wrap; }
+    .mod-nav { display: flex; gap: 1rem; }
+    .mod h1 { font-size: var(--step-2); margin: .2rem 0 .4rem; }
+    .app-status { color: var(--muted); font-size: var(--step-1); max-width: 60ch; }
+    .mod-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--ground-2); padding: .4rem 1rem; }
+    .mod-empty { color: var(--muted); font-style: italic; }
+    .sec-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 0; border-bottom: 1px solid rgba(0,0,0,.08);
+    }
+    .sec-row:last-child { border-bottom: 0; }
+    .sec-row .res-btn { margin-top: 0; padding: .35rem .9rem; font-size: .85rem; }
+  </style>
+</Base>

@@ -1,0 +1,475 @@
+---
+import Base from '../../../../layouts/Base.astro';
+---
+<Base title="Рассылка в Telegram — модерация" noindex>
+  <div class="wrap mod">
+    <header class="app-head">
+      <img class="app-logo" src="/images/Logo_SK_204x204.png" alt="" width="56" height="56" />
+      <div class="app-hello">
+        <b>Сказочный Край</b>
+        <span>админ-панель портала</span>
+      </div>
+    </header>
+
+    <div class="mod-back">
+      <a href="/poselenie/">← На главную</a>
+      <span class="mod-nav">
+        <a href="/poselenie/moderation/">Модерация</a>
+        <a href="/poselenie/moderation/razdely/">Разделы</a>
+        <a href="/poselenie/moderation/rassylka/">Рассылка</a>
+      </span>
+    </div>
+
+    <h1>Рассылка в Telegram</h1>
+    <p class="app-status">
+      Сообщения уходят жителям от бота @SkazKray_bot. Текст отправляется как есть —
+      спецсимволы не ломают сообщение. Адресат — все семьи с привязанным Telegram,
+      одна семья или сохранённый список.
+    </p>
+
+    <div class="res-flash res-flash--success" id="bcastDone" hidden></div>
+    <div class="res-flash res-flash--error" id="bcastError" hidden></div>
+
+    <!-- ── Отправка ───────────────────────────────────────────────────────── -->
+    <section class="mod-card">
+      <h2 class="mod-h2">Новое сообщение</h2>
+      <form id="sendForm">
+        <label class="mod-label">Кому
+          <select id="target">
+            <option value="all">Все с Telegram</option>
+            <option value="family">Одна семья</option>
+            <option value="list">Сохранённый список</option>
+          </select>
+        </label>
+        <label class="mod-label" id="familyRow" hidden>Семья
+          <select id="familySelect"></select>
+        </label>
+        <label class="mod-label" id="listRow" hidden>Список
+          <select id="listSelect"></select>
+        </label>
+        <label class="mod-label">Текст
+          <textarea id="text" rows="6" maxlength="4000" placeholder="Текст сообщения без разметки"></textarea>
+        </label>
+        <div class="mod-count"><span id="charCount">0</span> / 4000</div>
+        <button class="res-btn" type="submit" id="sendBtn">Отправить</button>
+      </form>
+    </section>
+
+    <!-- ── Списки адресатов ───────────────────────────────────────────────── -->
+    <section class="mod-card mod-card--wide">
+      <h2 class="mod-h2">Списки адресатов</h2>
+      <form id="listForm" class="mod-inline">
+        <input type="text" id="listName" maxlength="120" placeholder="Название нового списка" />
+        <button class="res-btn" type="submit">Создать список</button>
+      </form>
+      <div id="listsBox">
+        <p class="mod-empty" id="listsLoading">Загружаем списки…</p>
+      </div>
+    </section>
+
+    <!-- ── Редактирование списка ──────────────────────────────────────────── -->
+    <section class="mod-card mod-card--wide" id="editListCard" hidden>
+      <h2 class="mod-h2">Список: <span id="editListName"></span></h2>
+
+      <form id="renameForm" class="mod-inline">
+        <input type="text" id="renameInput" maxlength="120" placeholder="Новое название" />
+        <button class="res-btn" type="submit">Переименовать</button>
+        <button class="res-btn res-btn--ghost" type="button" id="deleteListBtn">Удалить список</button>
+        <button class="res-btn res-btn--ghost" type="button" id="closeListBtn">Закрыть</button>
+      </form>
+
+      <h3 class="mod-h3">Адресаты</h3>
+      <div id="membersBox"></div>
+
+      <h3 class="mod-h3">Добавить семью</h3>
+      <form id="addMemberForm" class="mod-inline">
+        <select id="addMemberSelect"></select>
+        <input type="text" id="addMemberWho" placeholder="или email / Telegram ID" />
+        <button class="res-btn" type="submit">Добавить</button>
+      </form>
+
+      <h3 class="mod-h3" id="chatHead" hidden>Чат-группа</h3>
+      <div id="chatsBox" hidden></div>
+      <form id="addChatForm" class="mod-inline" hidden>
+        <select id="chatSelect"></select>
+        <button class="res-btn" type="submit">Добавить чат</button>
+      </form>
+    </section>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var TOKEN_KEY = 'skazV2Token';
+      var doneBox = document.getElementById('bcastDone');
+      var errorBox = document.getElementById('bcastError');
+
+      var targetSel = document.getElementById('target');
+      var familyRow = document.getElementById('familyRow');
+      var familySelect = document.getElementById('familySelect');
+      var listRow = document.getElementById('listRow');
+      var listSelect = document.getElementById('listSelect');
+      var textEl = document.getElementById('text');
+      var charCount = document.getElementById('charCount');
+      var sendBtn = document.getElementById('sendBtn');
+
+      var listsBox = document.getElementById('listsBox');
+      var listsLoading = document.getElementById('listsLoading');
+      var editCard = document.getElementById('editListCard');
+      var editName = document.getElementById('editListName');
+      var membersBox = document.getElementById('membersBox');
+      var chatsBox = document.getElementById('chatsBox');
+      var chatHead = document.getElementById('chatHead');
+      var addChatForm = document.getElementById('addChatForm');
+      var chatSelect = document.getElementById('chatSelect');
+      var addMemberSelect = document.getElementById('addMemberSelect');
+
+      var currentList = 0;
+      var groupChats = [];
+      var lists = [];
+
+      function authHeaders() {
+        var t = '';
+        try { t = window.sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
+        return t ? { Authorization: 'Bearer ' + t } : {};
+      }
+      function showDone(msg) { errorBox.hidden = true; doneBox.textContent = msg; doneBox.hidden = false; }
+      function showError(msg) { doneBox.hidden = true; errorBox.textContent = msg; errorBox.hidden = false; }
+      function hideFlash() { doneBox.hidden = true; errorBox.hidden = true; }
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+        });
+      }
+      function api(url, opts) {
+        opts = opts || {};
+        opts.credentials = 'include';
+        opts.cache = 'no-store';
+        opts.headers = Object.assign({}, authHeaders(), opts.headers || {});
+        return fetch(url, opts).then(function (r) {
+          if (r.status === 401) {
+            window.location.replace('/poselenie/vhod/');
+            return Promise.reject({ auth: true });
+          }
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            return { status: r.status, ok: r.ok, data: d };
+          });
+        });
+      }
+
+      // ── Форма отправки ────────────────────────────────────────────────────
+
+      function syncTargetRows() {
+        familyRow.hidden = targetSel.value !== 'family';
+        listRow.hidden = targetSel.value !== 'list';
+      }
+      targetSel.addEventListener('change', syncTargetRows);
+
+      textEl.addEventListener('input', function () {
+        charCount.textContent = String(textEl.value.length);
+      });
+
+      function fillSelect(sel, items, valueKey, label) {
+        sel.innerHTML = items.map(function (it) {
+          return '<option value="' + it[valueKey] + '">' + esc(label(it)) + '</option>';
+        }).join('');
+      }
+
+      document.getElementById('sendForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        hideFlash();
+        var text = textEl.value.trim();
+        if (text === '') { showError('Текст рассылки не может быть пустым.'); return; }
+        var target = targetSel.value;
+        var body = { text: text, target: target };
+        if (target === 'family') body.familyId = Number(familySelect.value);
+        if (target === 'list') body.listId = Number(listSelect.value);
+
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Отправляем…';
+        api('/api/moderation/broadcast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        })
+          .then(function (res) {
+            sendBtn.disabled = false;
+            sendBtn.textContent = 'Отправить';
+            if (!res.ok) { showError(res.data.error || 'Не удалось отправить рассылку.'); return; }
+            var d = res.data || {};
+            var msg = d.message || ('Отправлено ' + (d.sent || 0) + ' из ' + (d.total || 0) + '.');
+            if (d.failed) msg += ' Не доставлено: ' + d.failed + '.';
+            showDone(msg);
+          })
+          .catch(function (err) {
+            sendBtn.disabled = false;
+            sendBtn.textContent = 'Отправить';
+            if (!(err && err.auth)) showError('Ошибка связи при отправке.');
+          });
+      });
+
+      // ── Списки ────────────────────────────────────────────────────────────
+
+      function renderLists() {
+        if (listsLoading) listsLoading.hidden = true;
+        if (!lists.length) {
+          listsBox.innerHTML = '<p class="mod-empty">Списков пока нет — создайте первый.</p>';
+        } else {
+          listsBox.innerHTML = lists.map(function (l) {
+            return '<div class="list-row">' +
+              '<span><b>' + esc(l.name) + '</b> <span class="mod-meta">· адресатов: ' + l.members + '</span></span>' +
+              '<button type="button" class="res-btn res-btn--ghost js-edit-list" data-id="' + l.id + '">Изменить</button>' +
+            '</div>';
+          }).join('');
+        }
+        fillSelect(listSelect, lists, 'id', function (l) { return l.name + ' (' + l.members + ')'; });
+      }
+
+      listsBox.addEventListener('click', function (e) {
+        var btn = e.target.closest('.js-edit-list');
+        if (!btn) return;
+        openList(Number(btn.getAttribute('data-id')));
+      });
+
+      document.getElementById('listForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        hideFlash();
+        var name = document.getElementById('listName').value.trim();
+        if (name.length < 2) { showError('Название списка: 2–120 символов.'); return; }
+        api('/api/moderation/broadcast/lists', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: name })
+        }).then(function (res) {
+          if (!res.ok) { showError(res.data.error || 'Не удалось создать список.'); return; }
+          document.getElementById('listName').value = '';
+          showDone('Список «' + name + '» создан — добавьте адресатов.');
+          reloadLists().then(function () {
+            if (res.data && res.data.list) openList(res.data.list.id);
+          });
+        }).catch(function () { showError('Ошибка связи.'); });
+      });
+
+      function reloadLists() {
+        return api('/api/moderation/broadcast').then(function (res) {
+          if (!res.ok) return;
+          var d = res.data || {};
+          lists = d.lists || [];
+          groupChats = d.groupChats || [];
+          fillSelect(familySelect, d.targets || [], 'id', function (f) { return f.name; });
+          renderLists();
+        });
+      }
+
+      // ── Редактирование списка ─────────────────────────────────────────────
+
+      function openList(id) {
+        hideFlash();
+        api('/api/moderation/broadcast/lists/' + id).then(function (res) {
+          if (!res.ok) { showError(res.data.error || 'Не удалось открыть список.'); return; }
+          var d = res.data || {};
+          currentList = id;
+          editCard.hidden = false;
+          editName.textContent = d.list ? d.list.name : '';
+          document.getElementById('renameInput').value = d.list ? d.list.name : '';
+
+          // Члены списка
+          var members = d.members || [];
+          membersBox.innerHTML = members.length
+            ? members.map(function (m) {
+                return '<div class="list-row">' +
+                  '<span>' + esc(m.name) + ' <span class="mod-meta">— ' + esc(m.email) +
+                  (m.hasTelegram ? '' : ' · без Telegram') + '</span></span>' +
+                  '<button type="button" class="res-btn res-btn--ghost js-remove-member" data-id="' + m.id + '">Убрать</button>' +
+                '</div>';
+              }).join('')
+            : '<p class="mod-empty">В списке пока нет семей.</p>';
+
+          // Добавляемые семьи
+          var addable = d.addable || [];
+          addMemberSelect.innerHTML = '<option value="0">— выберите семью —</option>' + addable.map(function (f) {
+            return '<option value="' + f.id + '">' + esc(f.name) + ' — ' + esc(f.email) + '</option>';
+          }).join('');
+
+          // Чаты
+          var chats = d.chats || [];
+          chatHead.hidden = false;
+          chatsBox.hidden = false;
+          chatsBox.innerHTML = chats.length
+            ? chats.map(function (c) {
+                return '<div class="list-row">' +
+                  '<span>' + esc(c.title || ('чат ' + c.chatId)) + '</span>' +
+                  '<button type="button" class="res-btn res-btn--ghost js-remove-chat" data-id="' + c.chatId + '">Убрать</button>' +
+                '</div>';
+              }).join('')
+            : '<p class="mod-empty">Чат не добавлен.</p>';
+
+          var hasChat = chats.length > 0;
+          var allowed = groupChats || [];
+          addChatForm.hidden = hasChat || allowed.length === 0;
+          chatSelect.innerHTML = allowed.map(function (c) {
+            return '<option value="' + c.chatId + '">' + esc(c.title) + '</option>';
+          }).join('');
+
+          editCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }).catch(function (err) {
+          if (!(err && err.auth)) showError('Ошибка связи.');
+        });
+      }
+
+      document.getElementById('renameForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var name = document.getElementById('renameInput').value.trim();
+        if (!currentList || name.length < 2) { showError('Название списка: 2–120 символов.'); return; }
+        api('/api/moderation/broadcast/lists/' + currentList, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'rename', name: name })
+        }).then(function (res) {
+          if (!res.ok) { showError(res.data.error || 'Не удалось переименовать.'); return; }
+          showDone('Название списка обновлено.');
+          reloadLists();
+          openList(currentList);
+        }).catch(function () { showError('Ошибка связи.'); });
+      });
+
+      document.getElementById('deleteListBtn').addEventListener('click', function () {
+        if (!currentList) return;
+        if (!window.confirm('Удалить список? Действие необратимо.')) return;
+        api('/api/moderation/broadcast/lists/' + currentList, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete' })
+        }).then(function (res) {
+          if (!res.ok) { showError(res.data.error || 'Не удалось удалить список.'); return; }
+          showDone('Список удалён.');
+          editCard.hidden = true;
+          currentList = 0;
+          reloadLists();
+        }).catch(function () { showError('Ошибка связи.'); });
+      });
+
+      document.getElementById('closeListBtn').addEventListener('click', function () {
+        editCard.hidden = true;
+        currentList = 0;
+      });
+
+      membersBox.addEventListener('click', function (e) {
+        var btn = e.target.closest('.js-remove-member');
+        if (!btn || !currentList) return;
+        btn.disabled = true;
+        api('/api/moderation/broadcast/lists/' + currentList, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'remove', familyId: Number(btn.getAttribute('data-id')) })
+        }).then(function (res) {
+          if (!res.ok) { btn.disabled = false; showError(res.data.error || 'Не удалось убрать адресата.'); return; }
+          showDone('Адресат убран из списка.');
+          reloadLists();
+          openList(currentList);
+        }).catch(function () { btn.disabled = false; showError('Ошибка связи.'); });
+      });
+
+      document.getElementById('addMemberForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!currentList) return;
+        var familyId = Number(addMemberSelect.value);
+        var who = document.getElementById('addMemberWho').value.trim();
+        if (!familyId && who === '') { showError('Выберите семью или введите её email / Telegram ID.'); return; }
+        api('/api/moderation/broadcast/lists/' + currentList, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'add', familyId: familyId, who: who })
+        }).then(function (res) {
+          if (!res.ok) { showError(res.data.error || 'Не удалось добавить адресата.'); return; }
+          showDone(res.data.message || 'Адресат добавлен.');
+          document.getElementById('addMemberWho').value = '';
+          reloadLists();
+          openList(currentList);
+        }).catch(function () { showError('Ошибка связи.'); });
+      });
+
+      chatsBox.addEventListener('click', function (e) {
+        var btn = e.target.closest('.js-remove-chat');
+        if (!btn || !currentList) return;
+        btn.disabled = true;
+        api('/api/moderation/broadcast/lists/' + currentList, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'remove_chat' })
+        }).then(function (res) {
+          if (!res.ok) { btn.disabled = false; showError(res.data.error || 'Не удалось убрать чат.'); return; }
+          showDone('Чат убран из списка.');
+          openList(currentList);
+        }).catch(function () { btn.disabled = false; showError('Ошибка связи.'); });
+      });
+
+      addChatForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!currentList) return;
+        var chatId = Number(chatSelect.value);
+        if (!chatId) { showError('Выберите чат.'); return; }
+        api('/api/moderation/broadcast/lists/' + currentList, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'add_chat', chatId: chatId })
+        }).then(function (res) {
+          if (!res.ok) { showError(res.data.error || 'Не удалось добавить чат.'); return; }
+          showDone(res.data.message || 'Чат добавлен.');
+          openList(currentList);
+        }).catch(function () { showError('Ошибка связи.'); });
+      });
+
+      // ── Старт ─────────────────────────────────────────────────────────────
+
+      syncTargetRows();
+      reloadLists().then(function () {
+        if (!familySelect.options.length) {
+          familySelect.innerHTML = '<option value="0">— нет семей с Telegram —</option>';
+        }
+        if (targetSel.value === 'list' && !listSelect.options.length) {
+          listSelect.innerHTML = '<option value="0">— нет списков —</option>';
+        }
+      }).catch(function (err) {
+        if (!(err && err.auth)) showError('Не удалось загрузить данные рассылки.');
+      });
+    })();
+  </script>
+
+  <style>
+    .mod { max-width: 56rem; padding-bottom: 3rem; }
+    .mod .app-head { display: flex; align-items: center; gap: 8px; padding: 1.25rem 4px 16px; }
+    .mod .app-logo { width: 48px; height: 48px; border-radius: 10px; flex: none; }
+    .mod .app-hello { display: flex; flex-direction: column; line-height: 1.2; }
+    .mod .app-hello b { font-family: var(--font-head); font-weight: 700; font-size: 20px; color: #036844; }
+    .mod .app-hello span { font-size: 13px; color: var(--muted); }
+    .mod-back { margin: .2rem 0 1rem; font-size: var(--step--1); display: flex; gap: 1rem; flex-wrap: wrap; }
+    .mod-nav { display: flex; gap: 1rem; }
+    .mod h1 { font-size: var(--step-2); margin: .2rem 0 .4rem; }
+    .mod-h2 { font-size: var(--step-1); margin: .2rem 0 .9rem; }
+    .mod-h3 { font-size: var(--step-0); margin: 1.4rem 0 .5rem; }
+    .app-status { color: var(--muted); font-size: var(--step-1); max-width: 70ch; }
+    .mod-card {
+      border: 1px solid var(--line); border-radius: var(--radius);
+      background: var(--ground-2); padding: 1rem 1.1rem; margin-top: 1rem;
+    }
+    .mod-label { display: block; margin: .7rem 0 .2rem; font-weight: 700; font-size: var(--step--1); }
+    .mod-label select, .mod-label textarea, .mod-inline input[type="text"], .mod-inline select {
+      display: block; width: 100%; margin-top: .25rem;
+      padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 8px;
+      font: inherit; font-size: .92rem; background: #fff;
+    }
+    .mod-count { font-size: var(--step--1); color: var(--muted); margin: .2rem 0 .8rem; text-align: right; }
+    .mod-inline { display: flex; gap: .6rem; flex-wrap: wrap; align-items: flex-start; margin: .4rem 0 .8rem; }
+    .mod-inline input[type="text"], .mod-inline select { flex: 1; min-width: 200px; margin-top: 0; }
+    .mod-inline .res-btn { margin-top: 0; padding: .45rem 1rem; font-size: .9rem; }
+    .list-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      padding: .55rem 0; border-bottom: 1px solid rgba(0,0,0,.07);
+    }
+    .list-row:last-child { border-bottom: 0; }
+    .list-row .res-btn { margin-top: 0; padding: .3rem .8rem; font-size: .82rem; }
+    .mod-meta { font-size: var(--step--1); color: var(--muted); }
+    .mod-empty { color: var(--muted); font-style: italic; }
+    .res-flash--success { background: #e8f5e9; border: 1px solid #a5d6a7; color: #1b5e20; }
+  </style>
+</Base>

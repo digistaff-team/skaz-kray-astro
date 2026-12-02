@@ -96,3 +96,19 @@ residents-v2/
 ├── vercel.json             # Деплой API (build, функция, CORS)
 └── .env.example
 ```
+## Деплой
+
+Прод — Vercel-проект `residents-v2` (root directory `residents-v2`, production branch `main`).
+Деплой запускается **автоматически push-ом в `main`** через Git-интеграцию Vercel:
+API оказывается на `https://residents-v2.vercel.app`, а сайт проксирует его по
+`/api/*` (rewrite в корневом `vercel.json`).
+
+```bash
+git push origin main            # автодеплой: сборка ~2 мин, статус в Vercel → Deployments
+npx vercel ls                   # список сборок и их статус
+npx vercel inspect <url>        # детали конкретной сборки
+npx vercel --prod               # ручной деплой, если автодеплой не сработал
+```
+
+Проверка после выкладки: `GET /api/health` → `{"status":"ok"}`.
+`deploy-v2.sh` — legacy-скрипт для self-hosted сервера (rsync + pm2); на Vercel не нужен.

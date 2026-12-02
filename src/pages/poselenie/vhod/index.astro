@@ -1,11 +1,18 @@
 ---
 import Base from '../../../layouts/Base.astro';
-import Shell from '../../../components/sovet/Shell.astro';
 ---
 <Base title="Вход в портал жителей" noindex>
-  <Shell path="/poselenie/vhod/" auth={false}>
+  <div class="wrap app-auth">
+    <header class="app-head">
+      <img class="app-logo" src="/images/Logo_SK_204x204.png" alt="" width="56" height="56" />
+      <div class="app-hello">
+        <b>Сказочный Край</b>
+        <span>портал жителей</span>
+      </div>
+    </header>
+
     <h1>Вход в портал</h1>
-    <p class="res-meta">Введите email и пароль, чтобы получить доступ к личному кабинету и списку дел.</p>
+    <p class="app-status">Введите email и пароль, чтобы открыть личный кабинет.</p>
 
     <form class="res-form" id="loginForm">
       <label>Email
@@ -17,27 +24,21 @@ import Shell from '../../../components/sovet/Shell.astro';
       <button class="res-btn" type="submit">Войти</button>
     </form>
 
-    <p class="res-meta">
-      <a href="/poselenie/">На главную без входа</a> &
-      <a href="/poselenie/tg/">Войти через Telegram</a>
-    </p>
-
     <div class="res-flash res-flash--error" id="loginError" hidden></div>
-  </Shell>
+
+    <p class="app-status">
+      <a href="/poselenie/tg/">Войти через Telegram</a> · <a href="/poselenie/">На главную</a>
+    </p>
+  </div>
 
   <script is:inline>
     (function () {
       var form = document.getElementById('loginForm');
       var errorBox = document.getElementById('loginError');
-      var success = false;
 
       function showError(msg) {
-        if (errorBox) {
-          errorBox.textContent = msg;
-          errorBox.hidden = false;
-        }
+        if (errorBox) { errorBox.textContent = msg; errorBox.hidden = false; }
       }
-
       function hideError() {
         if (errorBox) errorBox.hidden = true;
       }
@@ -48,14 +49,14 @@ import Shell from '../../../components/sovet/Shell.astro';
         var btn = form.querySelector('button[type="submit"]');
         btn.disabled = true;
         var formData = new FormData(form);
-        var email = formData.get('email').trim();
+        var email = String(formData.get('email') || '').trim();
         var password = formData.get('password');
 
         fetch('/api/auth/login', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
+          body: JSON.stringify({ email: email, password: password })
         })
           .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (res) {
@@ -81,4 +82,20 @@ import Shell from '../../../components/sovet/Shell.astro';
       });
     })();
   </script>
+
+  <style>
+    .app-auth { max-width: 34rem; padding-bottom: 3rem; }
+    .app-auth .app-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 1.25rem 4px 16px;
+    }
+    .app-auth .app-logo { width: 48px; height: 48px; border-radius: 10px; flex: none; }
+    .app-auth .app-hello { display: flex; flex-direction: column; line-height: 1.2; }
+    .app-auth .app-hello b { font-family: var(--font-head); font-weight: 700; font-size: 20px; color: #036844; }
+    .app-auth .app-hello span { font-size: 13px; color: var(--muted); }
+    .app-auth h1 { margin: 1rem 0 .3rem; font-size: var(--step-2); }
+    .app-status { color: var(--muted); font-size: var(--step-1); margin: .5rem 0 1rem; }
+  </style>
 </Base>

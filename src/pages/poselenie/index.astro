@@ -223,7 +223,7 @@ import Base from '../../layouts/Base.astro';
           });
       }
 
-      function render(sections) {
+      function render(sections, role) {
         var enabled = {};
         sections.forEach(function (s) { enabled[s.key] = true; });
         var html = '';
@@ -236,6 +236,12 @@ import Base from '../../layouts/Base.astro';
                     '<i class="tile-soon">скоро</i></div>';
           }
         });
+        // Модерация не раздел app_sections, а право роли: плитку видит только
+        // editor/admin (сервер всё равно проверяет роль на каждом запросе).
+        if (role === 'editor' || role === 'admin') {
+          html += '<a class="tile" href="/poselenie/moderation/"><b>Модерация</b>' +
+                  '<span>заявки семей, дневники, ярмарка</span></a>';
+        }
         gridEl.innerHTML = html;
         gridEl.removeAttribute('aria-busy');
       }
@@ -249,7 +255,9 @@ import Base from '../../layouts/Base.astro';
           if (!res) return;
           if (!res.ok) throw new Error('cabinet http ' + res.ok);
           var d = res.data || {};
-          if (!d.hasHousehold) {
+          var role = (d.family && d.family.role) || '';
+          var isStaff = role === 'editor' || role === 'admin';
+          if (!d.hasHousehold && !isStaff) {
             show('Сначала привяжите ваше поместье…');
             window.setTimeout(function () {
               window.location.replace('/poselenie/moye-pomestie/vybor/');
@@ -264,9 +272,13 @@ import Base from '../../layouts/Base.astro';
               ? 'Поместье «' + estate + '»'
               : (d.family && d.family.name) || 'Житель';
           }
-          render(d.sections || []);
-          loadDiaryBanner();
-          show('');
+          render(d.sections || [], role);
+          // Редактору без поместья баннер дневников не нужен: он всё равно
+          // требует привязанного хозяйства и вернул бы 403.
+          if (d.hasHousehold) loadDiaryBanner();
+          show(isStaff && !d.hasHousehold
+            ? 'Поместье не привязано — доступна модерация заявок.'
+            : '');
         })
         .catch(function () {
           show('Не удалось загрузить кабинет. Откройте портал через бота @SkazKray_bot.');

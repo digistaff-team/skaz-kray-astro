@@ -506,14 +506,19 @@ router.post('/broadcast', requireAdmin, async (req: AuthRequest, res) => {
     let sent = 0;
     let failed = 0;
     let stopped = false;
+    const errors: Array<{ recipient: string; error: string }> = [];
     for (const r of recipients) {
       if (Date.now() >= deadline) {
         stopped = true;
         break;
       }
-      const result = await TelegramBot.sendMessage(token, r.chatId, text);
-      if (result) sent++;
-      else failed++;
+      const result = await TelegramBot.sendMessageDetailed(token, r.chatId, text);
+      if (result.ok) {
+        sent++;
+      } else {
+        failed++;
+        if (errors.length < 5) errors.push({ recipient: r.label, error: result.error ?? 'без описания' });
+      }
       await new Promise((resolve) => setTimeout(resolve, 30));
     }
 
@@ -522,6 +527,7 @@ router.post('/broadcast', requireAdmin, async (req: AuthRequest, res) => {
       failed,
       total: recipients.length,
       stopped,
+      errors,
       message:
         'Рассылка: отправлено ' + sent + ' из ' + recipients.length +
         (stopped ? '. Остальные отправьте следующим запуском.' : '.'),

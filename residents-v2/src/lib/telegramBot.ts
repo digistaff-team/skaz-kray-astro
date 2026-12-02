@@ -27,6 +27,40 @@ export interface SentMessage {
 const API = 'https://api.telegram.org';
 const TIMEOUT_MS = 10_000;
 
+/**
+ * Как call(), но сохраняет описание ошибки Bot API: массовой рассылке нужно
+ * показать админу, почему сообщение не дошло (бот заблокирован, chat not found,
+ * «user is deactivated» и т.п.), а не только счётчик неудач.
+ */
+async function callDetailed(
+  token: string,
+  method: string,
+  params: Record<string, unknown>,
+): Promise<{ result: unknown; error: string | null }> {
+  if (token === '') return { result: null, error: 'не задан токен бота' };
+  try {
+    const res = await fetch(`${API}/bot${token}/${method}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const json = (await res.json().catch(() => null)) as
+      | { ok?: boolean; result?: unknown; description?: string; error_code?: number }
+      | null;
+    if (!res.ok || !json?.ok) {
+      const error = `${res.status} ${json?.description ?? 'без описания'}`.trim();
+      console.error(`TelegramBot.${method}: ${error}`);
+      return { result: null, error };
+    }
+    return { result: json.result ?? null, error: null };
+  } catch (err) {
+    const error = err instanceof Error ? err.message : String(err);
+    console.error(`TelegramBot.${method} error:`, error);
+    return { result: null, error };
+  }
+}
+
 /** Один POST в Bot API. Возвращает result или null (ошибка логируется). */
 async function call(token: string, method: string, params: Record<string, unknown>): Promise<unknown> {
   if (token === '') return null;
@@ -77,6 +111,36 @@ export const TelegramBot = {
       | null;
     if (!result?.message_id) return null;
     return { messageId: result.message_id, chatId: String(result.chat?.id ?? chatId) };
+  },
+
+  /**
+   * Отправка с диагностикой: в отличие от sendMessage возвращает причину
+   * неудачи. Нужна рассылке, где админ должен видеть, почему адресат пропущен
+   * («bot was blocked by the user», «chat not found», «user is deactivated»).
+   */
+  async sendMessageDetailed(
+    token: string,
+    chatId: string,
+    text: string,
+    opts: SendOptions = {},
+  ): Promise<{ ok: boolean; messageId: number | null; error: string | null }> {
+    if (chatId === '') return { ok: false, messageId: null, error: 'пустой chat_id' };
+    if (text === '') return { ok: false, messageId: null, error: 'пустой текст' };
+    const params: Record<string, unknown> = {
+      chat_id: chatId,
+      text,
+      disable_web_page_preview: true,
+    };
+    if (opts.parseMode) params.parse_mode = opts.parseMode;
+    if (opts.replyMarkup) params.reply_markup = opts.replyMarkup;
+    if (opts.silent) params.disable_notification = true;
+
+    const { result, error } = await callDetailed(token, 'sendMessage', params);
+    const sent = result as { message_id?: number } | null;
+    if (error || !sent?.message_id) {
+      return { ok: false, messageId: null, error: error ?? 'нет message_id в ответе' };
+    }
+    return { ok: true, messageId: sent.message_id, error: null };
   },
 
   /**

@@ -198,6 +198,11 @@ import Base from '../../../../layouts/Base.astro';
             var d = res.data || {};
             var msg = d.message || ('Отправлено ' + (d.sent || 0) + ' из ' + (d.total || 0) + '.');
             if (d.failed) msg += ' Не доставлено: ' + d.failed + '.';
+            if (d.errors && d.errors.length) {
+              msg += ' Причины: ' + d.errors.map(function (e) {
+                return e.recipient + ' — ' + e.error;
+              }).join('; ') + '.';
+            }
             showDone(msg);
           })
           .catch(function (err) {

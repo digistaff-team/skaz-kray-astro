@@ -59,8 +59,15 @@ import Shell from '../../../components/sovet/Shell.astro';
         })
           .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (res) {
-            if (res.ok && res.d.ok) {
-              // Успешный вход: токен сохранен в httpOnly cookie, сервер вернул redirect
+            // Успех — это HTTP 200: сервер отдаёт { token, redirect }, поля `ok`
+            // в ответе нет. Прежняя проверка res.d.ok всегда была ложной, и вход
+            // с верным паролем показывал «Неверный email или пароль».
+            if (res.ok) {
+              // Токен кладём и в sessionStorage: страницы портала умеют слать
+              // его Bearer-ом (резерв, если cookie не переживёт настройки браузера).
+              if (res.d.token) {
+                try { window.sessionStorage.setItem('skazV2Token', res.d.token); } catch (e) {}
+              }
               window.location.replace(res.d.redirect || '/poselenie/');
               return;
             }

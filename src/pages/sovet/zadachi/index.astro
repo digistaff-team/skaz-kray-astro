@@ -22,7 +22,10 @@ import Shell from '../../../components/sovet/Shell.astro';
         <label>Что сделать<input type="text" name="title" id="cTitle" maxlength="300" required /></label>
         <label>Кто сделает<select name="assignee" id="cAssignee"></select></label>
         <div class="sovet-edit-row">
-          <label>Крайний срок<input type="date" name="due_date" id="cDue" /></label>
+          <!-- Текстовый ввод вместо <input type="date">: нативный календарь
+               показывает дату по локали браузера (12/31/2026), а нужен
+               формат 31.12.2026 — конвертация через parseRuDate/fmtRuDate. -->
+          <label>Крайний срок<input type="text" name="due_date" id="cDue" placeholder="31.12.2026" inputmode="numeric" autocomplete="off" /></label>
           <label>Приоритет
             <select name="priority" id="cPriority">
               <option value="низкая">Низкий</option>
@@ -107,6 +110,31 @@ import Shell from '../../../components/sovet/Shell.astro';
   function ruDate(v: string): string {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
     return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : (v || '');
+  }
+
+  /**
+   * Крайний срок — текстовый ввод «31.12.2026» вместо <input type="date">:
+   * нативный показывает дату по локали браузера (12/31/2026), а нужен
+   * русский формат. fmtRuDate — значение API (YYYY-MM-DD) в поле,
+   * parseRuDate — обратно в YYYY-MM-DD для API (пустая строка = не задано).
+   */
+  function fmtRuDate(v: string): string {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '').slice(0, 10));
+    return m ? `${m[3]}.${m[2]}.${m[1]}` : (v || '');
+  }
+  function parseRuDate(v: string): string {
+    const s = String(v || '').trim();
+    if (s === '') return '';
+    const ru = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s);
+    if (ru) {
+      const [, d, mo, y] = ru;
+      const mm = Number(mo), dd = Number(d);
+      if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return '';
+      return `${y}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    }
+    // Уже в формате API (вставили/оставили как было) — пропускаем.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    return '';
   }
 
   /** Фото: путь tg: → превью через /tg-media (порт entry_image_thumb). */
@@ -230,7 +258,7 @@ import Shell from '../../../components/sovet/Shell.astro';
           </label>
         </div>
         <div class="sovet-edit-row">
-          <label>Крайний срок<input type="date" name="due_date" value="${t.dueDate ? String(t.dueDate).slice(0, 10) : ''}" /></label>
+          <label>Крайний срок<input type="text" name="due_date" value="${fmtRuDate(String(t.dueDate || ''))}" placeholder="31.12.2026" inputmode="numeric" autocomplete="off" /></label>
           <label>Прогресс
             <select name="progress">${[20, 50, 80].map((p) =>
               `<option value="${p}"${Number(t.progress) === p ? ' selected' : ''}>${p}%</option>`).join('')}</select>
@@ -531,11 +559,18 @@ import Shell from '../../../components/sovet/Shell.astro';
   });
   $('createForm')!.addEventListener('submit', (e) => {
     e.preventDefault();
+    // Крайний срок введён как 31.12.2026 — в API уходит YYYY-MM-DD.
+    const dueRaw = ($('cDue') as HTMLInputElement).value;
+    const due = parseRuDate(dueRaw);
+    if (dueRaw.trim() !== '' && due === '') {
+      showError('Крайний срок — дата в формате 31.12.2026 (или оставьте поле пустым).');
+      return;
+    }
     const body: any = {
       title: ($('cTitle') as HTMLInputElement).value.trim(),
       assignee: ($('cAssignee') as HTMLSelectElement).value,
       priority: ($('cPriority') as HTMLSelectElement).value,
-      due_date: ($('cDue') as HTMLInputElement).value,
+      due_date: due,
       spent: ($('cSpent') as HTMLInputElement).value,
       expense_timing: ($('cTiming') as HTMLSelectElement).value,
       expense_category_id: ($('cCat') as HTMLSelectElement).value,
@@ -616,12 +651,20 @@ import Shell from '../../../components/sovet/Shell.astro';
       if (card) card.open = false;
       const reopen = () => { if (card) card.open = true; };
       const g = (n: string) => form.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${n}"]`);
+      // Крайний срок введён как 31.12.2026 — в API уходит YYYY-MM-DD.
+      const dueRaw = String(g('due_date')!.value || '');
+      const due = parseRuDate(dueRaw);
+      if (dueRaw.trim() !== '' && due === '') {
+        reopen();
+        showError('Крайний срок — дата в формате 31.12.2026 (или оставьте поле пустым).');
+        return;
+      }
       post(`/api/council/tasks/${editTask}`, {
         title: g('title')!.value,
         assignee: g('assignee')!.value,
         priority: g('priority')!.value,
         status: g('status')!.value,
-        due_date: g('due_date')!.value,
+        due_date: due,
         progress: g('progress')!.value,
         spent: g('spent')!.value,
         expense_timing: g('expense_timing') ? (g('expense_timing') as HTMLSelectElement).value : undefined,

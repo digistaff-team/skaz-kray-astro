@@ -387,16 +387,25 @@ import Base from '../../../../layouts/Base.astro';
           editName.textContent = d.list ? d.list.name : '';
           document.getElementById('renameInput').value = d.list ? d.list.name : '';
 
-          // Члены списка
+          // Члены списка — таблица: адресат, канал подключения, статус, действие.
           var members = d.members || [];
           membersBox.innerHTML = members.length
-            ? members.map(function (m) {
-                return '<div class="list-row">' +
-                  '<span>' + esc(m.name) + ' <span class="mod-meta">— ' + esc(m.email) +
-                  (m.hasTelegram ? '' : ' · без Telegram') + '</span></span>' +
-                  '<button type="button" class="res-btn res-btn--ghost js-remove-member" data-id="' + m.id + '">Убрать</button>' +
-                '</div>';
-              }).join('')
+            ? '<div class="mod-table-wrap"><table class="mod-table">' +
+              '<thead><tr><th>Адресат</th><th>Email</th><th>Telegram</th><th>Статус</th><th></th></tr></thead><tbody>' +
+              members.map(function (m) {
+                var status = m.hasTelegram && m.active
+                  ? '<span class="mod-tag mod-tag--ok">получит рассылку</span>'
+                  : '<span class="mod-tag mod-tag--warn">' +
+                    (!m.active ? 'не активно' : 'без Telegram') + '</span>';
+                return '<tr>' +
+                  '<td>' + esc(m.name) + '</td>' +
+                  '<td class="mod-cell-email">' + (m.email ? esc(m.email) : '—') + '</td>' +
+                  '<td>' + (m.telegramId ? esc(m.telegramId) : '—') + '</td>' +
+                  '<td>' + status + '</td>' +
+                  '<td class="mod-cell-actions"><button type="button" class="res-btn res-btn--ghost js-remove-member" data-id="' + m.id + '">Убрать</button></td>' +
+                '</tr>';
+              }).join('') +
+              '</tbody></table></div>'
             : '<p class="mod-empty">В списке пока нет семей.</p>';
 
           // Добавляемые семьи: сервер отдаёт только активные семьи с привязанным
@@ -589,6 +598,29 @@ import Base from '../../../../layouts/Base.astro';
     .mod-inline { display: flex; gap: .6rem; flex-wrap: wrap; align-items: flex-start; margin: .4rem 0 .8rem; }
     .mod-inline input[type="text"], .mod-inline select { flex: 1; min-width: 200px; margin-top: 0; }
     .mod-inline .res-btn { margin-top: 0; padding: .45rem 1rem; font-size: .9rem; }
+    /* Таблица адресатов: широкие email/Telegram на мобильных скроллятся
+       внутри mod-table-wrap, чтобы карточка не растягивала вёрстку. */
+    .mod-table-wrap { overflow-x: auto; margin: .4rem 0 .8rem; }
+    .mod-table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+    .mod-table th, .mod-table td {
+      text-align: left; padding: .45rem .6rem; border-bottom: 1px solid rgba(0,0,0,.07);
+      white-space: nowrap;
+    }
+    .mod-table th {
+      font-size: var(--step--1); color: var(--muted); font-weight: 700;
+      text-transform: uppercase; letter-spacing: .02em;
+    }
+    .mod-table tbody tr:last-child td { border-bottom: 0; }
+    .mod-table tbody tr:hover { background: rgba(0,135,87,.04); }
+    .mod-cell-email { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; }
+    .mod-cell-actions { text-align: right; }
+    .mod-cell-actions .res-btn { margin-top: 0; padding: .3rem .8rem; font-size: .82rem; }
+    .mod-tag {
+      display: inline-block; padding: .1rem .5rem; border-radius: 999px;
+      font-size: .78rem; font-weight: 700; white-space: nowrap;
+    }
+    .mod-tag--ok { background: #e8f5e9; color: #1b5e20; }
+    .mod-tag--warn { background: #fff3e0; color: #e65100; }
     .list-row {
       display: flex; align-items: center; justify-content: space-between; gap: 1rem;
       padding: .55rem 0; border-bottom: 1px solid rgba(0,0,0,.07);

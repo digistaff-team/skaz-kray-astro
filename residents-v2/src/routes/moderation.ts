@@ -640,6 +640,8 @@ router.get('/broadcast/lists/:id', requireAdmin, async (req: AuthRequest, res) =
         name: f.name,
         email: f.email,
         hasTelegram: f.telegramId !== null,
+        // ID наружу числом — в таблице адресатов показываем канал подключения.
+        telegramId: f.telegramId === null ? null : Number(f.telegramId),
         active: f.status === 'active',
       })),
       chats: list.members

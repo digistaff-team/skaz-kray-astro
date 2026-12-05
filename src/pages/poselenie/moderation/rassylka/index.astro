@@ -399,11 +399,17 @@ import Base from '../../../../layouts/Base.astro';
               }).join('')
             : '<p class="mod-empty">В списке пока нет семей.</p>';
 
-          // Добавляемые семьи
-          var addable = d.addable || [];
-          addMemberSelect.innerHTML = '<option value="0">— выберите семью —</option>' + addable.map(function (f) {
-            return '<option value="' + f.id + '">' + esc(f.name) + ' — ' + esc(f.email) + '</option>';
-          }).join('');
+          // Добавляемые семьи: на сервере уже отсечены члены списка, здесь
+          // повторяем отсечку по id из «Адресатов» — селект не должен
+          // предлагать семью, которую в этот список уже добавили.
+          var inList = {};
+          members.forEach(function (m) { inList[m.id] = true; });
+          var addable = (d.addable || []).filter(function (f) { return !inList[f.id]; });
+          addMemberSelect.innerHTML = addable.length
+            ? '<option value="0">— выберите семью —</option>' + addable.map(function (f) {
+                return '<option value="' + f.id + '">' + esc(f.name) + ' — ' + esc(f.email) + '</option>';
+              }).join('')
+            : '<option value="0">— все семьи уже в списке —</option>';
 
           // Чаты
           var chats = d.chats || [];

@@ -604,7 +604,10 @@ router.get('/broadcast/lists/:id', requireAdmin, async (req: AuthRequest, res) =
     });
     if (!list) return res.status(404).json({ error: 'Список не найден' });
 
-    const familyIds = list.members.filter((m) => m.chatId === null && m.familyId > 0).map((m) => m.familyId);
+    // Семейные адресаты — все члены списка с familyId > 0. Тип адресата
+    // определяем по familyId, а не по chatId: служебная строка чата имеет
+    // familyId = 0, а NULL/0 в chatId у семей не должен ломать фильтр.
+    const familyIds = list.members.filter((m) => m.familyId > 0).map((m) => m.familyId);
     const families = familyIds.length
       ? await db.family.findMany({
           where: { id: { in: familyIds } },
@@ -614,9 +617,14 @@ router.get('/broadcast/lists/:id', requireAdmin, async (req: AuthRequest, res) =
       : [];
 
     // Кого ещё можно добавить: активные семьи, которых в списке нет.
+    // Исключение — в SQL (notIn) и ещё раз в JS: страница должна показывать
+    // только ещё не добавленных, даже если выборка почему-то не сузилась.
     const inList = new Set(familyIds);
     const addable = await db.family.findMany({
-      where: { status: 'active' },
+      where: {
+        status: 'active',
+        ...(familyIds.length ? { id: { notIn: familyIds } } : {}),
+      },
       orderBy: { name: 'asc' },
       select: { id: true, name: true, email: true, telegramId: true },
     });

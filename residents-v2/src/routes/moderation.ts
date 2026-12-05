@@ -616,17 +616,20 @@ router.get('/broadcast/lists/:id', requireAdmin, async (req: AuthRequest, res) =
         })
       : [];
 
-    // Кого ещё можно добавить: активные семьи, которых в списке нет.
+    // Кого ещё можно добавить: активные семьи с привязанным Telegram,
+    // которых в списке нет. Адресаты, подключённые только по email, в
+    // рассылку через бота не попадут — поэтому в выборе их не показываем.
     // Исключение — в SQL (notIn) и ещё раз в JS: страница должна показывать
     // только ещё не добавленных, даже если выборка почему-то не сузилась.
     const inList = new Set(familyIds);
     const addable = await db.family.findMany({
       where: {
         status: 'active',
+        telegramId: { not: null },
         ...(familyIds.length ? { id: { notIn: familyIds } } : {}),
       },
       orderBy: { name: 'asc' },
-      select: { id: true, name: true, email: true, telegramId: true },
+      select: { id: true, name: true, telegramId: true },
     });
 
     res.json({
@@ -643,7 +646,7 @@ router.get('/broadcast/lists/:id', requireAdmin, async (req: AuthRequest, res) =
         .map((m) => ({ chatId: Number(m.chatId), title: m.chatTitle || '' })),
       addable: addable
         .filter((f) => !inList.has(f.id))
-        .map((f) => ({ id: f.id, name: f.name, email: f.email })),
+        .map((f) => ({ id: f.id, name: f.name })),
       groupChats: allowedGroupChats(),
     });
   } catch (err) {
@@ -678,19 +681,24 @@ router.post('/broadcast/lists/:id', requireAdmin, async (req: AuthRequest, res) 
     if (action === 'add') {
       let familyId = Number(req.body?.familyId);
       const who = String(req.body?.who ?? '').trim();
-      if (!familyId && who) {
-        const byEmail = who.includes('@')
-          ? await db.family.findFirst({ where: { email: who } })
-          : /^\d+$/.test(who)
-            ? await db.family.findFirst({ where: { telegramId: BigInt(who) } })
-            : null;
-        familyId = byEmail?.id ?? 0;
+      // По свободному вводу ищем только по Telegram ID: email-адресатов
+      // в списке рассылки не показываем.
+      if (!familyId && who && /^\d+$/.test(who)) {
+        const byTg = await db.family.findFirst({ where: { telegramId: BigInt(who) } });
+        familyId = byTg?.id ?? 0;
       }
       const family = familyId ? await db.family.findUnique({ where: { id: familyId } }) : null;
       if (!family) {
         return res
           .status(400)
-          .json({ error: 'Адресат не найден: выберите семью из списка или введите её email либо Telegram ID.' });
+          .json({ error: 'Адресат не найден: выберите семью из списка или введите её Telegram ID.' });
+      }
+      // В список — только семьи с привязанным Telegram: остальным бот
+      // написать не может, поэтому email-адресаты в рассылке бесполезны.
+      if (family.telegramId === null) {
+        return res
+          .status(400)
+          .json({ error: 'У семьи «' + family.name + '» не привязан Telegram — добавлять в список бессмысленно.' });
       }
       const existing = await db.broadcastListMember.findUnique({
         where: { listId_familyId: { listId: id, familyId: family.id } },

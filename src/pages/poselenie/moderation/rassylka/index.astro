@@ -96,7 +96,7 @@ import Base from '../../../../layouts/Base.astro';
       <h3 class="mod-h3">Добавить семью</h3>
       <form id="addMemberForm" class="mod-inline">
         <select id="addMemberSelect"></select>
-        <input type="text" id="addMemberWho" placeholder="или email / Telegram ID" />
+        <input type="text" id="addMemberWho" placeholder="…или введите Telegram ID" />
         <button class="res-btn" type="submit">Добавить</button>
       </form>
 
@@ -399,17 +399,17 @@ import Base from '../../../../layouts/Base.astro';
               }).join('')
             : '<p class="mod-empty">В списке пока нет семей.</p>';
 
-          // Добавляемые семьи: на сервере уже отсечены члены списка, здесь
-          // повторяем отсечку по id из «Адресатов» — селект не должен
-          // предлагать семью, которую в этот список уже добавили.
+          // Добавляемые семьи: сервер отдаёт только активные семьи с привязанным
+          // Telegram, которых ещё нет в списке. Здесь повторяем отсечку по id
+          // из «Адресатов» — селект не должен предлагать уже добавленных.
           var inList = {};
           members.forEach(function (m) { inList[m.id] = true; });
           var addable = (d.addable || []).filter(function (f) { return !inList[f.id]; });
           addMemberSelect.innerHTML = addable.length
             ? '<option value="0">— выберите семью —</option>' + addable.map(function (f) {
-                return '<option value="' + f.id + '">' + esc(f.name) + ' — ' + esc(f.email) + '</option>';
+                return '<option value="' + f.id + '">' + esc(f.name) + '</option>';
               }).join('')
-            : '<option value="0">— все семьи уже в списке —</option>';
+            : '<option value="0">— нет семей с Telegram для добавления —</option>';
 
           // Чаты
           var chats = d.chats || [];
@@ -495,7 +495,7 @@ import Base from '../../../../layouts/Base.astro';
         if (!currentList) return;
         var familyId = Number(addMemberSelect.value);
         var who = document.getElementById('addMemberWho').value.trim();
-        if (!familyId && who === '') { showError('Выберите семью или введите её email / Telegram ID.'); return; }
+        if (!familyId && who === '') { showError('Выберите семью или введите её Telegram ID.'); return; }
         api('/api/moderation/broadcast/lists/' + currentList, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

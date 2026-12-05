@@ -621,6 +621,7 @@ router.get('/broadcast/lists/:id', requireAdmin, async (req: AuthRequest, res) =
     // рассылку через бота не попадут — поэтому в выборе их не показываем.
     // Исключение — в SQL (notIn) и ещё раз в JS: страница должна показывать
     // только ещё не добавленных, даже если выборка почему-то не сузилась.
+    // В подписях показываем канал связи: Telegram ID и (если есть) email.
     const inList = new Set(familyIds);
     const addable = await db.family.findMany({
       where: {
@@ -629,7 +630,7 @@ router.get('/broadcast/lists/:id', requireAdmin, async (req: AuthRequest, res) =
         ...(familyIds.length ? { id: { notIn: familyIds } } : {}),
       },
       orderBy: { name: 'asc' },
-      select: { id: true, name: true, telegramId: true },
+      select: { id: true, name: true, email: true, telegramId: true },
     });
 
     res.json({
@@ -646,7 +647,12 @@ router.get('/broadcast/lists/:id', requireAdmin, async (req: AuthRequest, res) =
         .map((m) => ({ chatId: Number(m.chatId), title: m.chatTitle || '' })),
       addable: addable
         .filter((f) => !inList.has(f.id))
-        .map((f) => ({ id: f.id, name: f.name })),
+        .map((f) => ({
+          id: f.id,
+          name: f.name,
+          email: f.email,
+          telegramId: Number(f.telegramId),
+        })),
       groupChats: allowedGroupChats(),
     });
   } catch (err) {

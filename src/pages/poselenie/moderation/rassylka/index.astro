@@ -402,12 +402,14 @@ import Base from '../../../../layouts/Base.astro';
           // Добавляемые семьи: сервер отдаёт только активные семьи с привязанным
           // Telegram, которых ещё нет в списке. Здесь повторяем отсечку по id
           // из «Адресатов» — селект не должен предлагать уже добавленных.
+          // В подписи — канал подключения: Telegram ID, плюс email, если он есть.
           var inList = {};
           members.forEach(function (m) { inList[m.id] = true; });
           var addable = (d.addable || []).filter(function (f) { return !inList[f.id]; });
           addMemberSelect.innerHTML = addable.length
             ? '<option value="0">— выберите семью —</option>' + addable.map(function (f) {
-                return '<option value="' + f.id + '">' + esc(f.name) + '</option>';
+                var via = 'Telegram: ' + f.telegramId + (f.email ? ', email: ' + f.email : '');
+                return '<option value="' + f.id + '">' + esc(f.name) + ' (' + esc(via) + ')</option>';
               }).join('')
             : '<option value="0">— нет семей с Telegram для добавления —</option>';
 

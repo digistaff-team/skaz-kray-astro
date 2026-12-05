@@ -391,11 +391,10 @@ import Base from '../../../../layouts/Base.astro';
           var members = d.members || [];
           membersBox.innerHTML = members.length
             ? '<div class="mod-table-wrap"><table class="mod-table">' +
-              '<thead><tr><th>Адресат</th><th>Email</th><th>Telegram</th><th></th></tr></thead><tbody>' +
+              '<thead><tr><th>Адресат</th><th>Telegram</th><th></th></tr></thead><tbody>' +
               members.map(function (m) {
                 return '<tr>' +
                   '<td>' + esc(m.name) + '</td>' +
-                  '<td class="mod-cell-email">' + (m.email ? esc(m.email) : '—') + '</td>' +
                   '<td>' + (m.telegramId ? esc(m.telegramId) : '—') + '</td>' +
                   '<td class="mod-cell-actions"><button type="button" class="res-btn res-btn--ghost js-remove-member" data-id="' + m.id + '">Убрать</button></td>' +
                 '</tr>';
@@ -593,10 +592,10 @@ import Base from '../../../../layouts/Base.astro';
     .mod-inline { display: flex; gap: .6rem; flex-wrap: wrap; align-items: flex-start; margin: .4rem 0 .8rem; }
     .mod-inline input[type="text"], .mod-inline select { flex: 1; min-width: 200px; margin-top: 0; }
     .mod-inline .res-btn { margin-top: 0; padding: .45rem 1rem; font-size: .9rem; }
-    /* Таблица адресатов: мелкий текст и рамки ячеек; широкие email/Telegram
+    /* Таблица адресатов: мелкий текст и рамки ячеек; широкие Telegram
        на мобильных скроллятся внутри mod-table-wrap. */
     .mod-table-wrap { overflow-x: auto; margin: .4rem 0 .8rem; }
-    .mod-table { border-collapse: collapse; width: 100%; font-size: .8rem; }
+    .mod-table { border-spacing: 0; width: 100%; font-size: .8rem; }
     .mod-table th, .mod-table td {
       text-align: left; padding: .35rem .55rem; font-size: .8rem;
       border: 1px solid var(--line); white-space: nowrap;
@@ -606,7 +605,6 @@ import Base from '../../../../layouts/Base.astro';
       text-transform: uppercase; letter-spacing: .02em;
     }
     .mod-table tbody tr:hover { background: rgba(0,135,87,.04); }
-    .mod-cell-email { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; }
     .mod-cell-actions { text-align: right; }
     .mod-cell-actions .res-btn { margin-top: 0; padding: .2rem .7rem; font-size: .78rem; }
     .list-row {

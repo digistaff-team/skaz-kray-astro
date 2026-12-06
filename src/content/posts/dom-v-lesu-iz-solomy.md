@@ -3,8 +3,7 @@ title: 'Живущая в лесу дизайнер вышла на подиум
 date: '2026-11-27 12:00:00'
 cover: /images/posts/dom-v-lesu-iz-solomy-cover.jpg
 categories:
-  - kopilka-znanij
-  - stati
+  - novosti
 seoTitle: 'Дизайнер из леса вышла на подиумы Москвы: история Екатерины Шульженко'
 seoDescription: >-
   Дизайнер из Северского района Кубани построила дом из соломы, вырастила

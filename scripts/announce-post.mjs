@@ -1,44 +1,47 @@
-// Анонс статьи в чат жителей от @SkazKray_bot — запуск ОДНОЙ командой:
-//
+// Анонс статьи в чат жителей и канал от @SkazKray_bot — запуск ОДНОЙ командой:
+// //
 //   node scripts/announce-post.mjs              # анонс свежей статьи (по date)
 //   node scripts/announce-post.mjs --dry-run    # показать план, ничего не шлать
-//   node scripts/announce-post.mjs --slug <s>   # конкретная статья
-//
-// Сообщение: шапка + описание статьи + inline-кнопка «Читать статью на сайте»
+//   node scripts/announce-post.mjs --slug <slug>  # конкретная статья
+// //
+// Сообщение: шапка + описание статьи + inline-кнопка «Читать статью на сайте» (в чат)
+//            тот же текст БЕЗ кнопки — в канал https://t.me/skaz_kray
 // (формат согласован с правкой анонса от 24.10.2026 — менять здесь же).
-//
-// Как работает: токен бота и БД доступны только на сервере, поэтому скрипт
-// генерирует одноразовый PHP, заливает его base64 в /tmp на abconsult, запускает
-// там `php8.3` и удаляет файл за собой (паттерн разовых CLI из CLAUDE.md).
-// Дубли отсекает серверная часть по журналу telegram_messages: context
-// 'post-announce:<slug>' либо префикс текста (старые анонсы без этого context).
+// //
+// Как работает: чистый Node.js + fetch к api.telegram.org. Никакого PHP/SSH.
+// Конфиг читается из переменных окружения (или .env):
+//   BOT_TOKEN           — токен @SkazKray_bot
+//   GROUP_CHAT_ID       — chat_id «Общего чата СК» (по умолчанию -1001831453321)
+//   ARTICLE_CHANNEL_ID  — chat_id канала «Сказочный Край» (по умолчанию -1001950584426)
+// Дубли отсекает локальный кэш: файл .announce-cache.json в корне проекта.
+// Ключ кэша: context (post-announce:<slug> для чата, post-announce:<slug>:channel для канала).
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import matter from 'gray-matter';
 import { postSlug } from '../src/lib/utils.js';
+import { request, ProxyAgent } from 'undici';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const POSTS_DIR = path.join(ROOT, 'src', 'content', 'posts');
+const CACHE_FILE = path.join(ROOT, '.announce-cache.json');
 const SITE = 'https://skaz-kray.ru';
-const SSH_HOST = 'ABConsult';
-const REMOTE_PHP = '/tmp/skaz-announce-post.php';
-// «Общий чат СК» — как group_chat_id в прод-конфиге; предупреждаем, если не он.
-const EXPECTED_CHAT = '-1001831453321';
+// Дефолты (могут перекрываться env):
+const DEFAULT_GROUP_CHAT_ID = '-1001831453321';
+const DEFAULT_ARTICLE_CHANNEL_ID = '-1001950584426';
 const BUTTON_TEXT = 'Читать статью на сайте';
-const HEADER = '📰 Новая статья на сайте';   // формат анонса — как в правке от 24.10.2026
+const HEADER = '📰 Новая статья на сайте';
+const TELEGRAM_API = 'https://api.telegram.org/bot';
 
 // ---------- CLI ----------
 
 const args = process.argv.slice(2);
-const opts = { slug: null, url: null, dryRun: false, force: false, help: false, local: false, pending: false, since: null };
+const opts = { slug: null, url: null, dryRun: false, force: false, help: false, pending: false, since: null };
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--dry-run') opts.dryRun = true;
   else if (a === '--force') opts.force = true;
-  else if (a === '--local') opts.local = true;
   else if (a === '--pending') opts.pending = true;
   else if (a === '--help' || a === '-h') opts.help = true;
   else if (a === '--slug' || a === '--url') {
@@ -55,24 +58,108 @@ for (let i = 0; i < args.length; i++) {
 if (opts.help) {
   console.log(`Использование: node scripts/announce-post.mjs [options]
 
-Публикует в чат «Общий чат СК» (telegram.group_chat_id прод-конфига) анонс
-статьи от @SkazKray_bot: текст + inline-кнопка «Читать статью на сайте».
+Публикует анонс статьи от @SkazKray_bot в два места:
+  1. Чат «Общий чат СК» (GROUP_CHAT_ID) — текст + кнопка «Читать статью на сайте»
+  2. Канал «Сказочный Край» (ARTICLE_CHANNEL_ID, https://t.me/skaz_kray) — только текст
+
+Конфиг через переменные окружения:
+  BOT_TOKEN            — токен бота @SkazKray_bot (обязателен)
+  GROUP_CHAT_ID        — chat_id чата жителей (по умолчанию ${DEFAULT_GROUP_CHAT_ID})
+  ARTICLE_CHANNEL_ID   — chat_id канала (по умолчанию ${DEFAULT_ARTICLE_CHANNEL_ID})
 
 Options:
   --slug <slug>   анонсировать конкретную статью (слаг из URL)
   --url <url>     то же, но полный URL: https://skaz-kray.ru/<slug>/
-  --pending       анонсировать статьи за последние N дней, по которым в журнале
+  --pending       анонсировать статьи за последние N дней, по которым в кэше
                   нет анонса (режим автодеплоя); окно задаёт --since, по умолчанию 7
   --since <дни>   окно для --pending, по умолчанию 7
-  --local         выполнить серверную часть здесь же (php8.3), без ssh —
-                  для запуска на самом сервере из autodeploy
-  --dry-run       ничего не отправлять: план + проверка дублей в журнале
-  --force         отправить, даже если анонс уже публиковался
+  --dry-run       ничего не отправлять: план + проверка дублей в кэше
+  --force         отправить, даже если анонс уже был в кэше
   --help          эта справка
 
 Без --slug/--url анонсируется самая свежая статья (по date во frontmatter).
-Повторный запуск безопасен: уже опубликованный анонс пропускается.`);
+Повторный запуск безопасен: уже опубликованный анонс пропускается (кэш).`);
   process.exit(0);
+}
+// ---------- Конфиг из env ----------
+
+function getConfig() {
+  // Пробуем прочитать .env в корне проекта (простой парсер, без зависимостей)
+  const envPath = path.join(ROOT, '.env');
+  const env = {};
+  if (fs.existsSync(envPath)) {
+    const content = fs.readFileSync(envPath, 'utf8');
+    // Нормализуем окончания строк: \r\n -> \n
+    for (const line of content.replace(/\r\n/g, '\n').split('\n')) {
+      const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)$/);
+      if (m) env[m[1]] = m[2].trim().replace(/^["']|["']$/g, '');
+    }
+  }
+  // process.env имеет приоритет над .env
+  // Поддерживаем несколько форматов прокси:
+  // 1. HTTP_PROXY=host:port:login:pass  (из .env)
+  // 2. TELEGRAM_PROXY_URL=http://host:port (+ PROXY_LOGIN/PROXY_PASS)
+  let finalProxyUrl = '';
+
+  const httpProxy = process.env.HTTP_PROXY || env.HTTP_PROXY || '';
+  if (httpProxy) {
+    // Формат: host:port:login:pass
+    const parts = httpProxy.split(':');
+    if (parts.length === 4) {
+      const [host, port, login, pass] = parts;
+      finalProxyUrl = `http://${login}:${pass}@${host}:${port}`;
+    } else if (parts.length === 2) {
+      // Формат: host:port
+      finalProxyUrl = `http://${httpProxy}`;
+    } else if (httpProxy.startsWith('http')) {
+      // Уже полный URL
+      finalProxyUrl = httpProxy;
+    }
+  }
+
+  // Fallback на TELEGRAM_PROXY_URL
+  if (!finalProxyUrl) {
+    const telegramProxyUrl = process.env.TELEGRAM_PROXY_URL || env.TELEGRAM_PROXY_URL || '';
+    if (telegramProxyUrl) {
+      const proxyLogin = process.env.PROXY_LOGIN || env.PROXY_LOGIN || '';
+      const proxyPass = process.env.PROXY_PASS || env.PROXY_PASS || '';
+      if (proxyLogin && proxyPass && !telegramProxyUrl.includes('@')) {
+        finalProxyUrl = telegramProxyUrl.replace(/^(https?:\/\/)(.+)$/, `$1${proxyLogin}:${proxyPass}@$2`);
+      } else {
+        finalProxyUrl = telegramProxyUrl;
+      }
+    }
+  }
+
+  return {
+    botToken: process.env.BOT_TOKEN || env.BOT_TOKEN || '',
+    groupChatId: process.env.GROUP_CHAT_ID || env.GROUP_CHAT_ID || DEFAULT_GROUP_CHAT_ID,
+    articleChannelId: process.env.ARTICLE_CHANNEL_ID || env.ARTICLE_CHANNEL_ID || DEFAULT_ARTICLE_CHANNEL_ID,
+    proxyUrl: finalProxyUrl,
+  };
+}
+
+// ---------- Кэш для дедупликации ----------
+
+function loadCache() {
+  if (fs.existsSync(CACHE_FILE)) {
+    try {
+      return JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
+    } catch { /* игнорируем битый кэш */ }
+  }
+  return {};
+}
+
+function saveCache(cache) {
+  fs.writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2), 'utf8');
+}
+
+function isDuplicate(cache, context) {
+  return context in cache;
+}
+
+function markSent(cache, context, messageId, target) {
+  cache[context] = { messageId, target, sentAt: new Date().toISOString() };
 }
 
 // ---------- Статьи ----------
@@ -152,82 +239,91 @@ function descriptionOf(p) {
   };
 }
 
-// ---------- Серверная PHP-часть (генерируется, живёт только в /tmp) ----------
-
-/** Строка в одинарных кавычках PHP: экранируем \ и ', переводы строк допустимы. */
-function phpStr(s) {
-  return `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+/** Первый существенный абзац статьи (пропускаем короткие приветствия). */
+function firstSubstantialParagraph(p) {
+  const body = p.content
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/[*_~`>]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const paragraphs = body.split('\n\n').map(s => s.trim()).filter(s => s.length > 0);
+  for (const para of paragraphs) {
+    if (para.length > 80 && !/^(Дорогие друзья|Привет|Здравствуй|Уважаемые)/i.test(para)) {
+      return para;
+    }
+  }
+  return paragraphs[0] || body.slice(0, 300);
 }
 
-function buildPhp({ text, url, context }) {
-  return `<?php
-declare(strict_types=1);
-// Сгенерировано scripts/announce-post.mjs (одноразовый CLI, живёт в /tmp).
-// Анонс статьи в общий чат жителей: дедуп по журналу -> sendMessage -> record.
-require '/var/www/skaz-residents/vendor/autoload.php';
-require '/var/www/skaz-residents/src/timezone.php';
-
-use SkazResidents\\Config;
-use SkazResidents\\Database;
-use SkazResidents\\Env;
-use SkazResidents\\Service\\TelegramOutbox;
-use SkazResidents\\TelegramBot;
-
-$dryRun = in_array('--dry-run', $argv, true);
-$force  = in_array('--force', $argv, true);
-
-Env::load('/var/www/skaz-residents/config/.env');
-Config::load('/var/www/skaz-residents/config/config.php');
-Database::connect(Config::get('db'));
-
-$tg    = Config::get('telegram');
-$token = (string) ($tg['bot_token'] ?? '');
-$chat  = (string) ($tg['group_chat_id'] ?? '');
-$text  = ${phpStr(text)};
-$url   = ${phpStr(url)};
-$context = ${phpStr(context)};
-
-if ($token === '' || $chat === '') {
-    fwrite(STDERR, "ERR: telegram.bot_token/group_chat_id не заданы в конфиге\\n");
-    exit(1);
-}
-echo "chat={$chat}\\n";
-if ($chat !== ${phpStr(EXPECTED_CHAT)}) {
-    echo "WARN: group_chat_id не «Общий чат СК» (" . ${phpStr(EXPECTED_CHAT)} . ") — проверьте адресата\\n";
+/** Текст для канала: заголовок + приветствие + первый абзац + ссылка + хештеги. */
+function channelTextOf(p, url) {
+  const firstPara = firstSubstantialParagraph(p);
+  const hashtags = '#СказочныйКрай #НовостиПоселения #Кубань';
+  return `<b>${p.title}</b>\n\nДорогие друзья! ☀\n\n${firstPara}\n\nЧитайте <a href="${url}">продолжение на сайте</a>\n\n${hashtags}`;
 }
 
-// Дубль: тот же context (надёжно для будущих анонсов) либо тот же префикс
-// текста (ловит анонсы, отправленные до введения context).
-$st = Database::pdo()->prepare(
-    'SELECT message_id, kind, context FROM telegram_messages
-     WHERE chat_id = ? AND (context = ? OR LOCATE(?, text) = 1)
-     ORDER BY id DESC LIMIT 1'
-);
-$st->execute([$chat, $context, mb_substr($text, 0, 80)]);
-$dup = $st->fetch();
-if ($dup !== false && !$force) {
-    echo "SKIP: анонс уже публиковался (message_id={$dup['message_id']}, kind={$dup['kind']}, context={$dup['context']}); повтор — с --force\\n";
-    exit(0);
-}
-if ($dryRun) {
-    echo "DRY-RUN: проверки пройдены, отправка не выполнялась\\n";
-    exit(0);
+// ---------- Telegram API ----------
+
+let proxyAgent = null;
+
+function getProxyAgent(proxyUrl) {
+  if (!proxyUrl) return null;
+  if (!proxyAgent) {
+    proxyAgent = new ProxyAgent(proxyUrl);
+  }
+  return proxyAgent;
 }
 
-$markup = (string) json_encode(
-    ['inline_keyboard' => [[['text' => ${phpStr(BUTTON_TEXT)}, 'url' => $url]]]],
-    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-);
-$id = TelegramBot::sendMessage($token, $chat, $text, null, $markup);
-if ($id === null) {
-    fwrite(STDERR, "ERR: sendMessage не удался (токен, сеть или бот не в чате)\\n");
-    exit(1);
-}
-TelegramOutbox::record($chat, $id, $context, 'send', null, $text);
-echo "SENT: message_id={$id}\\n";
-`;
-}
+async function sendMessage(botToken, chatId, text, replyMarkup = null, parseMode = null, proxyUrl = '', retries = 3) {
+  const url = `${TELEGRAM_API}${botToken}/sendMessage`;
+  const payload = {
+    chat_id: chatId,
+    text,
+    disable_web_page_preview: true,
+    ...(replyMarkup && { reply_markup: replyMarkup }),
+    ...(parseMode && { parse_mode: parseMode }),
+  };
+  const body = JSON.stringify(payload);
+  const options = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+  };
+  const agent = getProxyAgent(proxyUrl);
+  if (agent) {
+    options.dispatcher = agent;
+  }
 
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const { statusCode, body: resBody } = await request(url, options);
+      const data = JSON.parse(resBody);
+      if (statusCode !== 200 || !data.ok) {
+        // Не повторяем при ошибках приложения (403, 400 и т.д.)
+        if (statusCode < 500) {
+          console.error(`Telegram API error (${statusCode}): ${data.description || JSON.stringify(data)}`);
+          return null;
+        }
+        // 5xx — пробуем ещё раз
+        throw new Error(`HTTP ${statusCode}: ${data.description || 'server error'}`);
+      }
+      return data.result.message_id;
+    } catch (err) {
+      const isLast = attempt === retries;
+      if (isLast) {
+        console.error(`Telegram API error after ${retries} attempts: ${err.message}`);
+        return null;
+      }
+      console.warn(`Попытка ${attempt}/${retries} не удалась: ${err.message}. Ждём 2 сек...`);
+      await new Promise(r => setTimeout(r, 2000));
+    }
+  }
+  return null;
+}
 // ---------- Публикация ----------
 
 function fail(msg) {
@@ -235,13 +331,15 @@ function fail(msg) {
   process.exit(1);
 }
 
+const config = getConfig();
+if (!config.botToken && !opts.dryRun) {
+  fail('BOT_TOKEN не задан. Установите переменную окружения BOT_TOKEN или добавьте в .env');
+}
+
 const posts = loadPosts();
 
 /**
- * Режим автодеплоя: статьи, у которых анонса нет в журнале Telegram.
- * Проверка дедупа — в серверной PHP-части (журнал живёт в БД), поэтому здесь
- * берём кандидатов по окну дат: свежие статьи + явно заданная. Повторные
- * деплои ничего не постят — PHP вернёт SKIP по context.
+ * Режим автодеплоя: статьи за последние N дней, которых нет в кэше.
  */
 function pickPending() {
   const sinceDays = opts.since ?? 7;
@@ -253,6 +351,7 @@ function pickPending() {
     .filter((x) => x.date && x.date >= fromStr)
     .sort((a, b) => a.date.localeCompare(b.date));
 }
+
 const targets = opts.pending ? pickPending() : [pickPost(posts)];
 
 if (targets.length === 0) {
@@ -261,31 +360,7 @@ if (targets.length === 0) {
 }
 if (!opts.pending && targets.length > 1) fail('внутренняя ошибка: несколько целей без --pending');
 
-function runRemote(php, flags) {
-  if (opts.local) {
-    const tmp = `/tmp/skaz-announce-post-${process.pid}.php`;
-    fs.writeFileSync(tmp, php, 'utf8');
-    try {
-      const r = spawnSync('php8.3', [tmp, ...flags], { encoding: 'utf8', timeout: 60000 });
-      if (r.error) fail(`php8.3 не запустился: ${r.error.message}`);
-      if (r.stdout) process.stdout.write(r.stdout);
-      if (r.stderr) process.stderr.write(r.stderr);
-      return r.status === 0;
-    } finally {
-      try { fs.unlinkSync(tmp); } catch { /* уже удалён */ }
-    }
-  }
-  const b64 = Buffer.from(php, 'utf8').toString('base64');
-  const remoteCmd = `echo '${b64}' | base64 -d > ${REMOTE_PHP}`
-    + ` && php8.3 ${REMOTE_PHP}${flags.length ? ' ' + flags.join(' ') : ''}; rc=$?; rm -f ${REMOTE_PHP}; exit $rc`;
-  const res = spawnSync('ssh', [SSH_HOST, remoteCmd], { encoding: 'utf8', timeout: 120000 });
-  if (res.error) fail(`не удалось запустить ssh: ${res.error.message}`);
-  if (res.stdout) process.stdout.write(res.stdout);
-  if (res.stderr) process.stderr.write(res.stderr);
-  return res.status === 0;
-}
-
-const flags = [opts.dryRun && '--dry-run', opts.force && '--force'].filter(Boolean);
+const cache = loadCache();
 let failed = 0;
 
 for (const post of targets) {
@@ -293,6 +368,7 @@ for (const post of targets) {
   const text = `${HEADER}\n\n${desc.text}`;
   const url = `${SITE}/${post.slug}/`;
   const context = `post-announce:${post.slug}`;
+  const channelContext = `${context}:channel`;
 
   if (text.length > 4000) {
     console.error(`ПРОПУСК: текст анонса «${post.title}» слишком длинный (${text.length} > 4000)`);
@@ -300,18 +376,58 @@ for (const post of targets) {
     continue;
   }
 
+  // Проверка дублей в кэше
+  const chatDuplicate = isDuplicate(cache, context);
+  const channelDuplicate = isDuplicate(cache, channelContext);
+
   console.log(`\n=== ${post.title} ===`);
   console.log('Дата:     ' + post.date);
   console.log('URL:      ' + url);
   console.log('Описание: ' + desc.src);
   console.log(`Режим:    ${opts.dryRun ? 'dry-run' : 'боевой'}${opts.force ? ' + force' : ''}${opts.pending ? ' + pending' : ''}`);
-  console.log(opts.local ? 'Запуск:   локально (php8.3)' : `Запуск:   ${SSH_HOST} (${REMOTE_PHP})`);
 
-  if (!runRemote(buildPhp({ text, url, context }), flags)) failed++;
+  if (opts.dryRun) {
+    console.log(`Чат:      ${chatDuplicate ? 'SKIP (уже в кэше)' : 'БУДЕТ ОТПРАВЛЕН'}`);
+    console.log(`Канал:    ${channelDuplicate ? 'SKIP (уже в кэше)' : 'БУДЕТ ОТПРАВЛЕН'}`);
+    continue;
+  }
+
+  // 1. Отправка в чат (с кнопкой)
+  if (!chatDuplicate || opts.force) {
+    const markup = JSON.stringify({
+      inline_keyboard: [[{ text: BUTTON_TEXT, url }]],
+    });
+    const messageId = await sendMessage(config.botToken, config.groupChatId, text, markup, null, config.proxyUrl);
+    if (messageId) {
+      markSent(cache, context, messageId, 'chat');
+      console.log(`SENT:     message_id=${messageId} (chat)`);
+    } else {
+      console.error(`ERR:      отправка в чат не удалась`);
+      failed++;
+    }
+  } else {
+    console.log(`SKIP:     чат — уже в кэше (используйте --force для повторной отправки)`);
+  }
+
+  // 2. Отправка в канал (без кнопки, свой формат)
+  if (config.articleChannelId && (!channelDuplicate || opts.force)) {
+    const channelText = channelTextOf(post, url);
+    const messageId = await sendMessage(config.botToken, config.articleChannelId, channelText, null, 'HTML', config.proxyUrl);
+    if (messageId) {
+      markSent(cache, channelContext, messageId, 'channel');
+      console.log(`SENT_CHANNEL: message_id=${messageId} (channel)`);
+    } else {
+      console.error(`WARN:     отправка в канал не удалась (бот не админ или неверный chat_id)`);
+      // Не считаем это фатальной ошибкой
+    }
+  } else if (!config.articleChannelId) {
+    console.log(`SKIP:     канал — ARTICLE_CHANNEL_ID не задан`);
+  } else {
+    console.log(`SKIP:     канал — уже в кэше (используйте --force для повторной отправки)`);
+  }
 }
+
+saveCache(cache);
 
 if (failed > 0) fail(`не удалось обработать ${failed} из ${targets.length}`);
 process.exit(0);
-
-
-

@@ -14,6 +14,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Сказочный Край">
+    <!-- flatpickr — календарь для input[type="date"] (формат dd.mm.yyyy, отправка YYYY-MM-DD) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/ru.js"></script>
     <script>
       // Как открыт портал: tg | max | web (пусто — сессия от прошлых версий).
       // Клиентский код по этому признаку решает, идти ли за SDK мессенджера:
@@ -26,6 +30,28 @@
           navigator.serviceWorker.register('/poselenie/sw.js', { scope: '/' }).catch(function () {});
         });
       }
+    </script>
+    <script>
+      // Инициализация flatpickr на всех полях даты в разделе жителей
+      document.addEventListener('DOMContentLoaded', function () {
+        if (typeof flatpickr === 'undefined') { return; }
+        document.querySelectorAll('input[type="date"]').forEach(function (el) {
+          var originalValue = el.value;
+          flatpickr(el, {
+            dateFormat: 'd.m.Y',
+            altInput: true,
+            altFormat: 'd.m.Y',
+            locale: flatpickr.l10ns.ru,
+            allowInput: true,
+            disableMobile: true,
+            onReady: function (selectedDates, dateStr, instance) {
+              if (originalValue) {
+                instance.setDate(originalValue, false);
+              }
+            }
+          });
+        });
+      });
     </script>
 </head>
 <body>

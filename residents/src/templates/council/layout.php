@@ -13,6 +13,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Совет">
+    <!-- flatpickr — календарь для input[type="date"] (формат dd.mm.yyyy, отправка YYYY-MM-DD) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/ru.js"></script>
     <script>
       // Как открыт портал: tg | max | web (пусто — сессия от прошлых версий).
       // Клиентский код по этому признаку решает, идти ли за SDK мессенджера:
@@ -25,6 +29,34 @@
           navigator.serviceWorker.register('/poselenie/sw.js', { scope: '/' }).catch(function () {});
         });
       }
+    </script>
+    <script>
+      // Инициализация flatpickr на всех полях даты в Совете
+      document.addEventListener('DOMContentLoaded', function () {
+        if (typeof flatpickr === 'undefined') { return; }
+        document.querySelectorAll('input[type="date"]').forEach(function (el) {
+          // Сохраняем исходное значение (YYYY-MM-DD) в data-атрибуте
+          var originalValue = el.value;
+          // flatpickr сам создаст скрытый input с name, который будет сабмитить YYYY-MM-DD
+          flatpickr(el, {
+            dateFormat: 'd.m.Y',
+            altInput: true,
+            altFormat: 'd.m.Y',
+            locale: flatpickr.l10ns.ru,
+            allowInput: true,
+            disableMobile: true, // используем свой календарь и на мобильных
+            onReady: function (selectedDates, dateStr, instance) {
+              // Если было значение — установим его
+              if (originalValue) {
+                instance.setDate(originalValue, false);
+              }
+            },
+            onChange: function (selectedDates, dateStr, instance) {
+              // dateStr в формате YYYY-MM-DD — flatpickr пишет его в hidden input с тем же name
+            }
+          });
+        });
+      });
     </script>
 </head>
 <body>

@@ -54,8 +54,10 @@ const mapSrc = 'https://yandex.ru/map-widget/v1/?ll=38.866882%2C44.77428&z=13&pt
           <div><span class="ci-label">Гостевой день</span>По субботам, по приглашению</div>
         </li>
       </ul>
-      <a href="https://vk.com/skaz.kray" target="_blank" rel="noopener" class="btn contact-vk">Наша группа ВКонтакте</a>
-      <a href="https://t.me/skaz_kray" target="_blank" rel="noopener" class="btn contact-tg">Наш канал в Телеграм</a>
+      <div class="contact-buttons">
+        <a href="https://vk.com/skaz.kray" target="_blank" rel="noopener" class="btn contact-vk">Наша группа ВКонтакте</a>
+        <a href="https://t.me/skaz_kray" target="_blank" rel="noopener" class="btn contact-tg">Наш канал в Телеграм</a>
+      </div>
       <p class="contact-note">По всем вопросам пишите на официальный электронный адрес поселения poselenie@skaz-kray.ru</p>
     </aside>
 
@@ -141,9 +143,17 @@ const mapSrc = 'https://yandex.ru/map-widget/v1/?ll=38.866882%2C44.77428&z=13&pt
   .ci-label { display: block; font-size: var(--step--2); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 0.15rem; }
   .ci-note { color: var(--muted); }
   .ci-hint { display: block; color: var(--muted); font-size: var(--step--1); margin-top: 0.1rem; }
-  .contact-vk { width: 100%; justify-content: center; }
-  .contact-tg { width: 100%; justify-content: center; background: var(--tg); color: var(--tg-text); }
-  .contact-tg:hover { background: var(--tg-hover); }
+  .contact-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+  }
+  .contact-vk,
+  .contact-tg {
+    width: 100%;
+    justify-content: center;
+  }
   .contact-note { font-size: var(--step--1); color: var(--muted); margin: 1rem 0 0; }
 
   .callout {

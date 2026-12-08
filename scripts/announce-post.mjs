@@ -6,15 +6,18 @@
 // //
 // Сообщение: шапка + описание статьи + inline-кнопка «Читать статью на сайте» (в чат)
 //            тот же текст БЕЗ кнопки — в канал https://t.me/skaz_kray
+//            plain-текст (без HTML) — в MAX-канал https://max.ru/channel_skazkray
 // (формат согласован с правкой анонса от 24.10.2026 — менять здесь же).
 // //
-// Как работает: чистый Node.js + fetch к api.telegram.org. Никакого PHP/SSH.
+// Как работает: чистый Node.js + fetch к api.telegram.org и botapi.max.ru. Никакого PHP/SSH.
 // Конфиг читается из переменных окружения (или .env):
 //   BOT_TOKEN           — токен @SkazKray_bot
 //   GROUP_CHAT_ID       — chat_id «Общего чата СК» (по умолчанию -1001831453321)
 //   ARTICLE_CHANNEL_ID  — chat_id канала «Сказочный Край» (по умолчанию -1001950584426)
+//   SKAZKRAY_MAX_BOT_TOKEN — токен бота MAX (админ канала https://max.ru/channel_skazkray)
+//   SKAZKRAY_MAX_CHANNEL_ID — chat_id MAX-канала (отрицательный, вида -82...)
 // Дубли отсекает локальный кэш: файл .announce-cache.json в корне проекта.
-// Ключ кэша: context (post-announce:<slug> для чата, post-announce:<slug>:channel для канала).
+// Ключ кэша: context (post-announce:<slug> для чата, :channel для TG-канала, :max для MAX-канала).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,6 +36,7 @@ const DEFAULT_ARTICLE_CHANNEL_ID = '-1001950584426';
 const BUTTON_TEXT = 'Читать статью на сайте';
 const HEADER = '📰 Новая статья на сайте';
 const TELEGRAM_API = 'https://api.telegram.org/bot';
+const MAX_API = 'https://botapi.max.ru';
 
 // ---------- CLI ----------
 
@@ -58,14 +62,17 @@ for (let i = 0; i < args.length; i++) {
 if (opts.help) {
   console.log(`Использование: node scripts/announce-post.mjs [options]
 
-Публикует анонс статьи от @SkazKray_bot в два места:
+Публикует анонс статьи от @SkazKray_bot в три места:
   1. Чат «Общий чат СК» (GROUP_CHAT_ID) — текст + кнопка «Читать статью на сайте»
   2. Канал «Сказочный Край» (ARTICLE_CHANNEL_ID, https://t.me/skaz_kray) — только текст
+  3. MAX-канал «Сказочный Край» (SKAZKRAY_MAX_CHANNEL_ID, https://max.ru/channel_skazkray) — plain-текст
 
 Конфиг через переменные окружения:
   BOT_TOKEN            — токен бота @SkazKray_bot (обязателен)
   GROUP_CHAT_ID        — chat_id чата жителей (по умолчанию ${DEFAULT_GROUP_CHAT_ID})
   ARTICLE_CHANNEL_ID   — chat_id канала (по умолчанию ${DEFAULT_ARTICLE_CHANNEL_ID})
+  SKAZKRAY_MAX_BOT_TOKEN   — токен бота MAX (админ MAX-канала)
+  SKAZKRAY_MAX_CHANNEL_ID  — chat_id MAX-канала (отрицательный, вида -82...)
 
 Options:
   --slug <slug>   анонсировать конкретную статью (слаг из URL)
@@ -135,6 +142,10 @@ function getConfig() {
     botToken: process.env.BOT_TOKEN || env.BOT_TOKEN || '',
     groupChatId: process.env.GROUP_CHAT_ID || env.GROUP_CHAT_ID || DEFAULT_GROUP_CHAT_ID,
     articleChannelId: process.env.ARTICLE_CHANNEL_ID || env.ARTICLE_CHANNEL_ID || DEFAULT_ARTICLE_CHANNEL_ID,
+    // MAX: парсер .env берёт ПОСЛЕДНЕЕ вхождение ключа — при дублях в .env
+    // оставляйте только верный SKAZKRAY_MAX_CHANNEL_ID (отрицательный, -82...).
+    maxBotToken: process.env.SKAZKRAY_MAX_BOT_TOKEN || env.SKAZKRAY_MAX_BOT_TOKEN || '',
+    maxChannelId: process.env.SKAZKRAY_MAX_CHANNEL_ID || env.SKAZKRAY_MAX_CHANNEL_ID || '',
     proxyUrl: finalProxyUrl,
   };
 }
@@ -194,6 +205,7 @@ function loadPosts() {
       seoDescription: typeof data.seoDescription === 'string' ? data.seoDescription.trim() : '',
       excerpt: typeof data.excerpt === 'string' ? data.excerpt.trim() : '',
       content,
+      cover: typeof data.cover === 'string' ? data.cover.trim() : '',
     };
   });
 }
@@ -239,24 +251,27 @@ function descriptionOf(p) {
   };
 }
 
-/** Первый существенный абзац статьи (пропускаем короткие приветствия). */
+/** Первый существенный абзац статьи (пропускаем короткие приветствия). Обрезаем до ~300 симв. */
 function firstSubstantialParagraph(p) {
-  const body = p.content
+  // ВАЖНО: абзацы режем ДО схлопывания пробелов — иначе \s+ съедает \n\n
+  // и split('\n\n') всегда даёт один кусок (пропуск приветствия не работает).
+  const raw = p.content
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/[*_~`>]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const paragraphs = body.split('\n\n').map(s => s.trim()).filter(s => s.length > 0);
+    .replace(/^#{1,6}\s+/gm, '');
+  const paragraphs = raw.split(/\n\s*\n/)
+    .map((s) => s.replace(/[*_~`>]+/g, '').replace(/\s+/g, ' ').trim())
+    .filter((s) => s.length > 0);
   for (const para of paragraphs) {
     if (para.length > 80 && !/^(Дорогие друзья|Привет|Здравствуй|Уважаемые)/i.test(para)) {
-      return para;
+      return para.length > 300 ? para.slice(0, 300).replace(/\s+\S*$/, '') + '…' : para;
     }
   }
-  return paragraphs[0] || body.slice(0, 300);
+  if (!paragraphs.length) return '';
+  const first = paragraphs[0];
+  return first.length > 300 ? first.slice(0, 300).replace(/\s+\S*$/, '') + '…' : first;
 }
 
 /** Текст для канала: заголовок + приветствие + первый абзац + ссылка + хештеги. */
@@ -266,9 +281,28 @@ function channelTextOf(p, url) {
   return `<b>${p.title}</b>\n\nДорогие друзья! ☀\n\n${firstPara}\n\nЧитайте <a href="${url}">продолжение на сайте</a>\n\n${hashtags}`;
 }
 
+/** Текст для MAX-канала: тот же состав, но plain text (MAX не рендерит HTML). */
+function maxChannelTextOf(p, url) {
+  const firstPara = firstSubstantialParagraph(p);
+  const hashtags = '#СказочныйКрай #НовостиПоселения #Кубань';
+  return `${p.title}\n\nДорогие друзья! ☀\n\n${firstPara}\n\nЧитайте продолжение на сайте: ${url}\n\n${hashtags}`;
+}
+
 // ---------- Telegram API ----------
 
 let proxyAgent = null;
+
+/**
+ * Прочитать тело ответа undici: request() возвращает ПОТОК (BodyReadable),
+ * а не строку — JSON.parse(stream) даёт "[object Object]", .slice() на нём
+ * бросает TypeError. Поток читаем через .text(); строку возвращаем как есть.
+ */
+async function readBodyText(resBody) {
+  if (resBody == null) return '';
+  if (typeof resBody === 'string') return resBody;
+  if (typeof resBody.text === 'function') return await resBody.text();
+  return String(resBody);
+}
 
 function getProxyAgent(proxyUrl) {
   if (!proxyUrl) return null;
@@ -301,7 +335,7 @@ async function sendMessage(botToken, chatId, text, replyMarkup = null, parseMode
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       const { statusCode, body: resBody } = await request(url, options);
-      const data = JSON.parse(resBody);
+      const data = JSON.parse(await readBodyText(resBody));
       if (statusCode !== 200 || !data.ok) {
         // Не повторяем при ошибках приложения (403, 400 и т.д.)
         if (statusCode < 500) {
@@ -324,6 +358,77 @@ async function sendMessage(botToken, chatId, text, replyMarkup = null, parseMode
   }
   return null;
 }
+
+// ---------- MAX Bot API ----------
+
+/**
+ * Отправить пост в MAX-канал: POST https://botapi.max.ru/messages?chat_id=…
+ * (контракт — как sendMaxMessage в residents-v2/src/lib/max.ts, только
+ * вместо user_id для лички — chat_id канала). Токен — в заголовке Authorization.
+ * Возвращает messageId или null.
+ * ⚠️ MAX API недоступно через корпоративный прокси — запрос идёт напрямую.
+ *
+ * @param {string} botToken - токен бота MAX
+ * @param {string} chatId - chat_id MAX-канала (отрицательный, вида -82...)
+ * @param {string} text - текст анонса
+ * @param {string} [coverUrl] - URL обложки статьи (опционально)
+ * @param {boolean} [disableLinkPreview=true] - отключить превью ссылки
+ * @param {number} [retries=1] - число попыток (1 = без повторов: MAX API не идемпотентна, повтор после сетевой ошибки даёт дубль в канале)
+ * @returns {Promise<string|null>} messageId или null
+ */
+async function sendMaxMessage(botToken, chatId, text, coverUrl = '', disableLinkPreview = true, retries = 1) {
+  if (!botToken || !chatId || !text) return null;
+  const url = `${MAX_API}/messages?chat_id=${encodeURIComponent(chatId)}&disable_link_preview=${!!disableLinkPreview}`;
+  
+  // Формат вложения изображения по MAX Bot API: attachments[{type:'image', payload:{url}}]
+  let body;
+  if (coverUrl) {
+    // coverUrl может быть относительным (/images/posts/...) — сделаем абсолютным
+    const fullCoverUrl = coverUrl.startsWith('http') ? coverUrl : `https://skaz-kray.ru${coverUrl}`;
+    body = JSON.stringify({ 
+      text, 
+      attachments: [{ type: 'image', payload: { url: fullCoverUrl } }] 
+    });
+  } else {
+    body = JSON.stringify({ text });
+  }
+  
+  const options = {
+    method: 'POST',
+    headers: { Authorization: botToken, 'Content-Type': 'application/json' },
+    body,
+  };
+
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const { statusCode, body: resBody } = await request(url, options);
+      const resText = await readBodyText(resBody);
+      let data = null;
+      try { data = JSON.parse(resText); } catch { /* не JSON */ }
+      if (data && data.code === undefined && data.message && (data.message.id || data.message.message_id)) {
+        return String(data.message.id ?? data.message.message_id);
+      }
+      // Успех без разбора message.id: HTTP 200/201 и нет поля code (контракт как в residents-v2
+      // maxChatMemberStatus: code === undefined). Раньше такой ответ ошибочно считался провалом,
+      // хотя сообщение на самом деле ушло в канал (дубль при перезапуске).
+      if ((statusCode === 200 || statusCode === 201) && data && data.code === undefined) {
+        return String(data.message?.id ?? data.message?.message_id ?? 'sent');
+      }
+      // Ответ есть, но с ошибкой (неверный chat_id, бот не админ и т.п.) — повтор не поможет.
+      console.error(`MAX API error (${statusCode}): ${(resText || '').slice(0, 300)}`);
+      return null;
+    } catch (err) {
+      if (attempt === retries) {
+        console.error(`MAX API error after ${retries} attempts: ${err.message}`);
+        return null;
+      }
+      console.warn(`Попытка ${attempt}/${retries} не удалась: ${err.message}. Ждём 2 сек...`);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+  return null;
+}
+
 // ---------- Публикация ----------
 
 function fail(msg) {
@@ -369,6 +474,7 @@ for (const post of targets) {
   const url = `${SITE}/${post.slug}/`;
   const context = `post-announce:${post.slug}`;
   const channelContext = `${context}:channel`;
+  const maxContext = `${context}:max`;
 
   if (text.length > 4000) {
     console.error(`ПРОПУСК: текст анонса «${post.title}» слишком длинный (${text.length} > 4000)`);
@@ -379,6 +485,8 @@ for (const post of targets) {
   // Проверка дублей в кэше
   const chatDuplicate = isDuplicate(cache, context);
   const channelDuplicate = isDuplicate(cache, channelContext);
+  const maxDuplicate = isDuplicate(cache, maxContext);
+  const maxConfigured = Boolean(config.maxBotToken && config.maxChannelId);
 
   console.log(`\n=== ${post.title} ===`);
   console.log('Дата:     ' + post.date);
@@ -389,6 +497,7 @@ for (const post of targets) {
   if (opts.dryRun) {
     console.log(`Чат:      ${chatDuplicate ? 'SKIP (уже в кэше)' : 'БУДЕТ ОТПРАВЛЕН'}`);
     console.log(`Канал:    ${channelDuplicate ? 'SKIP (уже в кэше)' : 'БУДЕТ ОТПРАВЛЕН'}`);
+    console.log(`MAX-канал: ${!maxConfigured ? 'SKIP (SKAZKRAY_MAX_BOT_TOKEN/SKAZKRAY_MAX_CHANNEL_ID не заданы)' : maxDuplicate ? 'SKIP (уже в кэше)' : 'БУДЕТ ОТПРАВЛЕН'}`);
     continue;
   }
 
@@ -400,6 +509,7 @@ for (const post of targets) {
     const messageId = await sendMessage(config.botToken, config.groupChatId, text, markup, null, config.proxyUrl);
     if (messageId) {
       markSent(cache, context, messageId, 'chat');
+      saveCache(cache); // сразу на диск: падение после отправки не должно приводить к дублям при перезапуске
       console.log(`SENT:     message_id=${messageId} (chat)`);
     } else {
       console.error(`ERR:      отправка в чат не удалась`);
@@ -415,6 +525,7 @@ for (const post of targets) {
     const messageId = await sendMessage(config.botToken, config.articleChannelId, channelText, null, 'HTML', config.proxyUrl);
     if (messageId) {
       markSent(cache, channelContext, messageId, 'channel');
+      saveCache(cache); // сразу на диск — см. комментарий про чат выше
       console.log(`SENT_CHANNEL: message_id=${messageId} (channel)`);
     } else {
       console.error(`WARN:     отправка в канал не удалась (бот не админ или неверный chat_id)`);
@@ -424,6 +535,29 @@ for (const post of targets) {
     console.log(`SKIP:     канал — ARTICLE_CHANNEL_ID не задан`);
   } else {
     console.log(`SKIP:     канал — уже в кэше (используйте --force для повторной отправки)`);
+  }
+
+  // 3. Отправка в MAX-канал (plain-текст, свой формат)
+  if (maxConfigured && (!maxDuplicate || opts.force)) {
+    try {
+      const maxText = maxChannelTextOf(post, url);
+      const messageId = await sendMaxMessage(config.maxBotToken, config.maxChannelId, maxText, post.cover);
+      if (messageId) {
+        markSent(cache, maxContext, messageId, 'max-channel');
+        console.log(`SENT_MAX: message_id=${messageId} (max-channel)`);
+      } else {
+        console.error(`WARN:     отправка в MAX-канал не удалась (бот не админ, неверный SKAZKRAY_MAX_CHANNEL_ID или нет доступа к botapi.max.ru)`);
+        // Не считаем это фатальной ошибкой
+      }
+    } finally {
+      // Кэш на диск сразу после попытки — даже при ошибке/падении посреди отправки,
+      // иначе уже отправленное сообщение при перезапуске уйдёт дублем.
+      saveCache(cache);
+    }
+  } else if (!maxConfigured) {
+    console.log(`SKIP:     MAX-канал — SKAZKRAY_MAX_BOT_TOKEN/SKAZKRAY_MAX_CHANNEL_ID не заданы`);
+  } else {
+    console.log(`SKIP:     MAX-канал — уже в кэше (используйте --force для повторной отправки)`);
   }
 }
 

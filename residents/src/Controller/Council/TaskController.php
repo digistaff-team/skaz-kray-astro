@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace SkazResidents\Controller\Council;
 
 use SkazResidents\{CouncilAuth, CouncilData, Csrf, Flash, View, TelegramBot, TelegramMedia, Config, Upload};
-use SkazResidents\Repository\{CouncilTaskRepository, CouncilMemberRepository, CouncilLedgerRepository, CouncilCategoryRepository, ImageRepository};
+use SkazResidents\Repository\{CouncilTaskRepository, CouncilMemberRepository, CouncilLedgerRepository, CouncilCategoryRepository, ImageRepository, BotOutboxRepository};
 use SkazResidents\Service\CouncilExpenseApproval;
 
 /**
@@ -391,7 +391,14 @@ final class TaskController
 
         if (function_exists('session_write_close')) { @session_write_close(); }
         if (function_exists('fastcgi_finish_request')) { @fastcgi_finish_request(); }
-        TelegramBot::sendMessage($token, (string) $member['telegram_id'], $text, 'HTML', $keyboard);
+        $msgId = TelegramBot::sendMessage($token, (string) $member['telegram_id'], $text, 'HTML', $keyboard);
+        if ($msgId) {
+            (new BotOutboxRepository())->record('telegram', (string) $member['telegram_id'], (string) $msgId, 'task_notify', [
+                'text' => $text,
+                'keyboard' => $keyboard,
+                'task_id' => $taskId,
+            ]);
+        }
     }
 
     private function pickPriority(string $v): string

@@ -52,3 +52,4 @@ vk-oauth-token.sql
 vk-oauth-token-drop.sql
 council-agenda-fixed.sql
 telegram-messages-wide-context.sql
+bot-outbox.sql

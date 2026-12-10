@@ -8,6 +8,7 @@ import {
   type InitDataUser,
   type GroupMembershipStatus,
 } from './telegram';
+import { BotOutboxRepository } from './botOutbox';
 
 const BASE = 'https://botapi.max.ru';
 const FETCH_TIMEOUT_MS = 10000;
@@ -62,14 +63,11 @@ export async function maxChatMemberStatus(
 /**
  * Отправить личное сообщение пользователю MAX — порт MaxBot::sendMessage
  * (используется в рассылке членам совета — council-meeting-notify).
- *
- * POST /messages?user_id={id} с телом {"text": "…"}; авторизация — заголовок
- * «Authorization: <token>». Успех: пришёл объект отправленного сообщения без
- * error-кода (dialog.not.found, verify.token и т.п. → не ретраим). Сетевой
- * сбой — ретраим до 3 попыток, как в легаси (curl-сбой на сервере был терпим).
+ * Возвращает messageId или null при ошибке.
+ * Автоматически записывает сообщение в bot_outbox.
  */
-export async function sendMaxMessage(botToken: string, userId: string, text: string): Promise<boolean> {
-  if (!botToken || !userId || !text) return false;
+export async function sendMaxMessage(botToken: string, userId: string, text: string): Promise<string | null> {
+  if (!botToken || !userId || !text) return null;
   const url =
     BASE + '/messages?user_id=' + encodeURIComponent(userId) + '&disable_link_preview=true';
 
@@ -81,17 +79,110 @@ export async function sendMaxMessage(botToken: string, userId: string, text: str
         body: JSON.stringify({ text }),
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
-      const data = (await res.json().catch(() => null)) as { code?: unknown; message?: unknown } | null;
-      if (data && data.code === undefined && typeof data.message === 'string') return true;
+      const data = (await res.json().catch(() => null)) as { code?: unknown; message?: { id?: string; message_id?: string } } | null;
+      if (data && data.code === undefined && data.message && (data.message.id || data.message.message_id)) {
+        const messageId = String(data.message.id ?? data.message.message_id ?? '');
+        if (messageId) {
+          try {
+            const outbox = new BotOutboxRepository();
+            await outbox.record({
+              platform: 'max',
+              chatId: userId,
+              messageId,
+              type: 'auto',
+              payload: { text },
+            });
+          } catch {
+            // игнорируем ошибку outbox
+          }
+        }
+        return messageId;
+      }
       // Ответ есть, но с ошибкой — повтор не поможет, бот не поймёт причину.
       console.error(`sendMaxMessage: не доставлено ${userId}: ${JSON.stringify(data ?? res.status).slice(0, 200)}`);
-      return false;
+      return null;
     } catch (err) {
       if (attempt === 3) {
         console.error('sendMaxMessage error:', err instanceof Error ? err.message : String(err));
-        return false;
+        return null;
       }
       await new Promise((r) => setTimeout(r, 2000)); // пауза между попытками
+    }
+  }
+  return null;
+}
+
+/**
+ * Редактировать сообщение в MAX.
+ * Записывает результат в outbox (type='edit').
+ */
+export async function editMaxMessage(botToken: string, chatId: string, messageId: string, text: string): Promise<boolean> {
+  if (!botToken || !chatId || !messageId || !text) return false;
+  const url = BASE + '/messages/edit?message_id=' + encodeURIComponent(messageId) + '&chat_id=' + encodeURIComponent(chatId);
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { Authorization: botToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      const data = (await res.json().catch(() => null)) as { code?: unknown } | null;
+      if (data && data.code === undefined) {
+        try {
+          const outbox = new BotOutboxRepository();
+          await outbox.record({
+            platform: 'max',
+            chatId,
+            messageId,
+            type: 'edit',
+            payload: { text },
+          });
+        } catch {
+          // игнорируем ошибку outbox
+        }
+        return true;
+      }
+      console.error(`editMaxMessage: не ок ${chatId}/${messageId}: ${JSON.stringify(data ?? res.status).slice(0, 200)}`);
+      return false;
+    } catch (err) {
+      if (attempt === 3) {
+        console.error('editMaxMessage error:', err instanceof Error ? err.message : String(err));
+        return false;
+      }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+  return false;
+}
+
+/**
+ * Удалить сообщение в MAX.
+ */
+export async function deleteMaxMessage(botToken: string, chatId: string, messageId: string): Promise<boolean> {
+  if (!botToken || !chatId || !messageId) return false;
+  const url = BASE + '/messages/delete?message_id=' + encodeURIComponent(messageId) + '&chat_id=' + encodeURIComponent(chatId);
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { Authorization: botToken },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      const data = (await res.json().catch(() => null)) as { code?: unknown } | null;
+      if (data && data.code === undefined) {
+        return true;
+      }
+      console.error(`deleteMaxMessage: не ок ${chatId}/${messageId}: ${JSON.stringify(data ?? res.status).slice(0, 200)}`);
+      return false;
+    } catch (err) {
+      if (attempt === 3) {
+        console.error('deleteMaxMessage error:', err instanceof Error ? err.message : String(err));
+        return false;
+      }
+      await new Promise((r) => setTimeout(r, 2000));
     }
   }
   return false;

@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace SkazResidents;
 
+use SkazResidents\Repository\BotOutboxRepository;
+
 /**
  * Минимальный отправитель сообщений через Bot API MAX (@SkazKray_bot в MAX).
  * Используется для рассылки уведомлений членам совета (bin/council-meeting-notify.php),
@@ -17,12 +19,12 @@ final class MaxBot
     private const BASE = 'https://botapi.max.ru';
 
     /**
-     * Отправить текстовое сообщение пользователю (в диалог с ботом). true — принято
-     * Bot API. Доступ к botapi.max.ru с сервера бывает нестабилен — до 3 попыток.
+     * Отправить текстовое сообщение пользователю (в диалог с ботом).
+     * Возвращает message_id отправленного сообщения или null при ошибке.
      */
-    public static function sendMessage(string $botToken, string $userId, string $text): bool
+    public static function sendMessage(string $botToken, string $userId, string $text): ?string
     {
-        if ($botToken === '' || $userId === '') { return false; }
+        if ($botToken === '' || $userId === '') { return null; }
 
         $url  = self::BASE . '/messages?user_id=' . rawurlencode($userId) . '&disable_link_preview=true';
         $body = json_encode(['text' => $text], JSON_UNESCAPED_UNICODE);
@@ -33,16 +35,20 @@ final class MaxBot
                 $data = json_decode($raw, true);
                 // Успех: пришёл объект отправленного сообщения (без поля error-кода).
                 if (is_array($data) && !isset($data['code']) && isset($data['message'])) {
-                    return true;
+                    $messageId = (string) ($data['message']['id'] ?? $data['message']['message_id'] ?? '');
+                    if ($messageId !== '') {
+                        (new BotOutboxRepository())->record('max', $userId, $messageId, 'auto', ['text' => $text]);
+                    }
+                    return $messageId;
                 }
                 // Ответ есть, но с ошибкой (dialog.not.found, verify.token и т.п.) —
                 // повтор не поможет.
                 error_log('MaxBot::sendMessage не ок для ' . $userId . ': ' . mb_substr((string) $raw, 0, 200));
-                return false;
+                return null;
             }
             if ($attempt < 3) { sleep(2); }   // сетевой сбой — пробуем ещё
         }
-        return false;
+        return null;
     }
 
     /**
@@ -65,6 +71,85 @@ final class MaxBot
                 return false;
             }
             if ($attempt < 3) { sleep(2); }   // сетевой сбой — пробуем ещё
+        }
+        return false;
+    }
+
+    /**
+     * Отправить сообщение в чат/группу MAX. Возвращает message_id или null.
+     */
+    public static function sendToChat(string $botToken, string $chatId, string $text): ?string
+    {
+        if ($botToken === '' || $chatId === '') { return null; }
+
+        $url  = self::BASE . '/messages?chat_id=' . rawurlencode($chatId) . '&disable_link_preview=true';
+        $body = json_encode(['text' => $text], JSON_UNESCAPED_UNICODE);
+
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $raw = self::httpPost($url, (string) $body, $botToken);
+            if ($raw !== null) {
+                $data = json_decode($raw, true);
+                if (is_array($data) && !isset($data['code']) && isset($data['message'])) {
+                    $messageId = (string) ($data['message']['id'] ?? $data['message']['message_id'] ?? '');
+                    if ($messageId !== '') {
+                        (new BotOutboxRepository())->record('max', $chatId, $messageId, 'auto', ['text' => $text]);
+                    }
+                    return $messageId;
+                }
+                error_log('MaxBot::sendToChat не ок для чата ' . $chatId . ': ' . mb_substr((string) $raw, 0, 200));
+                return null;
+            }
+            if ($attempt < 3) { sleep(2); }
+        }
+        return null;
+    }
+
+    /**
+     * Редактировать сообщение в MAX.
+     * @return bool true если успешно
+     */
+    public static function editMessage(string $botToken, string $chatId, string $messageId, string $text): bool
+    {
+        if ($botToken === '' || $chatId === '' || $messageId === '') { return false; }
+        $url  = self::BASE . '/messages/edit?message_id=' . rawurlencode($messageId) . '&chat_id=' . rawurlencode($chatId);
+        $body = json_encode(['text' => $text], JSON_UNESCAPED_UNICODE);
+
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $raw = self::httpPost($url, (string) $body, $botToken);
+            if ($raw !== null) {
+                $data = json_decode($raw, true);
+                if (is_array($data) && !isset($data['code'])) {
+                    (new BotOutboxRepository())->record('max', $chatId, $messageId, 'edit', ['text' => $text]);
+                    return true;
+                }
+                error_log('MaxBot::editMessage не ок: ' . mb_substr((string) $raw, 0, 200));
+                return false;
+            }
+            if ($attempt < 3) { sleep(2); }
+        }
+        return false;
+    }
+
+    /**
+     * Удалить сообщение в MAX.
+     * @return bool true если успешно
+     */
+    public static function deleteMessage(string $botToken, string $chatId, string $messageId): bool
+    {
+        if ($botToken === '' || $chatId === '' || $messageId === '') { return false; }
+        $url = self::BASE . '/messages/delete?message_id=' . rawurlencode($messageId) . '&chat_id=' . rawurlencode($chatId);
+
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $raw = self::httpPost($url, '', $botToken);
+            if ($raw !== null) {
+                $data = json_decode($raw, true);
+                if (is_array($data) && !isset($data['code'])) {
+                    return true;
+                }
+                error_log('MaxBot::deleteMessage не ок: ' . mb_substr((string) $raw, 0, 200));
+                return false;
+            }
+            if ($attempt < 3) { sleep(2); }
         }
         return false;
     }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace SkazResidents;
 
 use SkazResidents\Service\TelegramOutbox;
+use SkazResidents\Repository\BotOutboxRepository;
 
 /**
  * Минимальный отправитель сообщений через Telegram Bot API (@SkazKray_bot).
@@ -39,7 +40,12 @@ final class TelegramBot
             if ($raw !== null) {
                 $data = json_decode($raw, true);
                 if (is_array($data) && !empty($data['ok'])) {
-                    return (int) ($data['result']['message_id'] ?? 0) ?: null;
+                    $messageId = (int) ($data['result']['message_id'] ?? 0);
+                    if ($messageId > 0) {
+                        // Автоматически записываем в outbox для последующего редактирования/удаления
+                        (new BotOutboxRepository())->record('telegram', $chatId, (string)$messageId, 'auto', ['text' => $text]);
+                    }
+                    return $messageId ?: null;
                 }
                 // Ответ есть, но не ок (403/400 и т.п.) — повтор не поможет.
                 error_log('TelegramBot::sendMessage не ок для ' . $chatId . ': ' . mb_substr((string) $raw, 0, 200));
@@ -149,6 +155,69 @@ final class TelegramBot
                 return false;   // ответ есть, но не ок — повтор не поможет
             }
             if ($attempt < 3) { sleep(2); }   // сетевой сбой — пробуем ещё
+        }
+        return false;
+    }
+
+    /**
+     * Редактировать текст сообщения.
+     * @return bool true если успешно
+     */
+    public static function editMessage(string $botToken, string $chatId, string $messageId, string $text, ?string $parseMode = null, ?string $replyMarkup = null): bool
+    {
+        if ($botToken === '' || $chatId === '' || $messageId === '') { return false; }
+        $params = [
+            'chat_id'                  => $chatId,
+            'message_id'               => $messageId,
+            'text'                     => $text,
+            'disable_web_page_preview' => '1',
+        ];
+        if ($parseMode !== null)   { $params['parse_mode']   = $parseMode; }
+        if ($replyMarkup !== null) { $params['reply_markup'] = $replyMarkup; }
+        $url     = 'https://api.telegram.org/bot' . $botToken . '/editMessageText';
+        $payload = http_build_query($params);
+
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $raw = self::httpPost($url, $payload);
+            if ($raw !== null) {
+                $d = json_decode($raw, true);
+                if (is_array($d) && !empty($d['ok'])) {
+                    // Обновляем payload в outbox
+                    (new BotOutboxRepository())->record('telegram', $chatId, $messageId, 'edit', ['text' => $text]);
+                    return true;
+                }
+                error_log('TelegramBot::editMessage не ок: ' . mb_substr((string) $raw, 0, 200));
+                return false;
+            }
+            if ($attempt < 3) { sleep(2); }
+        }
+        return false;
+    }
+
+    /**
+     * Удалить сообщение.
+     * @return bool true если успешно
+     */
+    public static function deleteMessage(string $botToken, string $chatId, string $messageId): bool
+    {
+        if ($botToken === '' || $chatId === '' || $messageId === '') { return false; }
+        $url = 'https://api.telegram.org/bot' . $botToken . '/deleteMessage';
+        $payload = http_build_query([
+            'chat_id'    => $chatId,
+            'message_id' => $messageId,
+        ]);
+
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $raw = self::httpPost($url, $payload);
+            if ($raw !== null) {
+                $d = json_decode($raw, true);
+                if (is_array($d) && !empty($d['ok'])) {
+                    return true;
+                }
+                error_log('TelegramBot::deleteMessage не ок: ' . mb_substr((string) $raw, 0, 200));
+                return false;
+            }
+            if ($attempt < 3) { sleep(2); }
         }
         return false;
     }

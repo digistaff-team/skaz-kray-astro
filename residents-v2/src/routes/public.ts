@@ -28,6 +28,11 @@ router.get('/products', async (_req, res) => {
       where: { visibility: 'public', status: 'published' },
       include: {
         family: { include: { householdOwners: { include: { household: true } } } },
+        images: {
+          where: { ownerType: 'product' },
+          orderBy: { sort: 'asc' },
+          take: 3,
+        },
       },
       orderBy: { createdAt: 'desc' },
       take: 50,
@@ -35,6 +40,30 @@ router.get('/products', async (_req, res) => {
     res.json(products);
   } catch (err) {
     console.error('Public products error:', err);
+    res.status(500).json({ error: 'Ошибка' });
+  }
+});
+
+// GET /poselenie/yarmarka/:id (публичная карточка товара)
+router.get('/products/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const product = await db.product.findUnique({
+      where: { id },
+      include: {
+        family: { include: { householdOwners: { include: { household: true } } } },
+        images: {
+          where: { ownerType: 'product' },
+          orderBy: { sort: 'asc' },
+        },
+      },
+    });
+    if (!product || product.visibility !== 'public' || product.status !== 'published') {
+      return res.status(404).json({ error: 'Товар не найден' });
+    }
+    res.json(product);
+  } catch (err) {
+    console.error('Public product show error:', err);
     res.status(500).json({ error: 'Ошибка' });
   }
 });

@@ -20,6 +20,7 @@
 import { db } from './db';
 import { TelegramBot } from './telegramBot';
 import { councilAppLink } from './councilLinks';
+import { BotOutboxRepository } from './botOutbox';
 
 const TASKS_PATH = '/sovet/zadachi';
 
@@ -151,6 +152,21 @@ export async function notifyAssignee(p: NotifyAssigneeParams): Promise<boolean> 
       console.error(`taskNotify: не доставлено «${assignee}» (задача ${p.taskId})`);
       return false;
     }
+
+    // Записываем в outbox для последующего редактирования/удаления
+    try {
+      const outbox = new BotOutboxRepository();
+      await outbox.record({
+        platform: 'telegram',
+        chatId: String(member.telegramId),
+        messageId: String(sent.messageId),
+        type: 'task_notify',
+        payload: { text, keyboard, task_id: p.taskId },
+      });
+    } catch {
+      // игнорируем ошибку outbox
+    }
+
     console.log(`taskNotify: отправлено «${assignee}» (задача ${p.taskId}, msg_id=${sent.messageId})`);
     return true;
   } catch (err) {

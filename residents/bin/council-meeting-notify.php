@@ -21,7 +21,7 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 require __DIR__ . '/../src/timezone.php';   // время приложения — Москва (UTC+3)
 
-use SkazResidents\{Config, Database, TelegramBot, MaxBot, Env};
+use SkazResidents\{Config, Database, TelegramBot, MaxBot, Env, Repository\BotOutboxRepository};
 
 $dryRun = in_array('--dry-run', $argv, true);
 $force  = in_array('--force', $argv, true);
@@ -35,6 +35,7 @@ $pdo = Database::pdo();
 
 $botToken = (string) (Config::get('telegram')['bot_token'] ?? '');
 $appLink  = (string) (Config::get('council_app_link', 'https://t.me/SkazKray_bot/sovet') ?: 'https://t.me/SkazKray_bot/sovet');
+$appLink  = \SkazResidents\Service\BotNotify::deepLink($appLink, '/sovet/povestka');
 
 // MAX: токен и диплинк. Токен — из config.php ('max'), а если блок ещё не заведён
 // в боевом config.php — напрямую из окружения (config/.env: SKAZKRAY_MAX_BOT_TOKEN).
@@ -43,6 +44,7 @@ $maxToken   = is_array($maxCfg) ? (string) ($maxCfg['bot_token'] ?? '') : '';
 if ($maxToken === '') { $maxToken = (string) (getenv('SKAZKRAY_MAX_BOT_TOKEN') ?: ''); }
 $maxAppLink = is_array($maxCfg) ? (string) ($maxCfg['app_link'] ?? '') : '';
 if ($maxAppLink === '') { $maxAppLink = 'https://max.ru/id643900558807_2_bot?startapp'; }
+$maxAppLink = \SkazResidents\Service\BotNotify::deepLink($maxAppLink, '/sovet/povestka');
 
 $log = static function (string $m): void { echo '[' . gmdate('Y-m-d H:i:s') . " UTC] {$m}\n"; };
 
@@ -110,8 +112,11 @@ if ($dryRun) {
 }
 
 $sent = 0; $failed = 0;
+$outbox = new BotOutboxRepository();
 foreach ($tgRecipients as $r) {
-    if (TelegramBot::sendMessage($botToken, (string) $r['telegram_id'], $textTg)) {
+    $msgId = TelegramBot::sendMessage($botToken, (string) $r['telegram_id'], $textTg, 'HTML');
+    if ($msgId) {
+        $outbox->record('telegram', (string) $r['telegram_id'], (string) $msgId, 'meeting_notify', ['text' => $textTg]);
         $sent++;
     } else {
         $failed++;
@@ -119,7 +124,9 @@ foreach ($tgRecipients as $r) {
     }
 }
 foreach ($maxRecipients as $r) {
-    if (MaxBot::sendMessage($maxToken, (string) $r['max_user_id'], $textMax)) {
+    $msgId = MaxBot::sendMessage($maxToken, (string) $r['max_user_id'], $textMax);
+    if ($msgId) {
+        $outbox->record('max', (string) $r['max_user_id'], $msgId, 'meeting_notify', ['text' => $textMax]);
         $sent++;
     } else {
         $failed++;

@@ -13,7 +13,7 @@ test('meetingNotifyText повторяет текст council-meeting-notify.php
     'Сказочный Терем, 1-й этаж',
     'Елена Моисеенко',
     'Александр Бобков',
-    'https://t.me/SkazKray_bot/sovet?startapp=c292ZXQ',
+    'https://t.me/SkazKray_bot/sovet?startapp=L3NvdmV0L3BvdmVzdGth',
   );
   const lines = text.split('\n');
   assert.equal(lines[0], '🗓 Сегодня встреча Попечительского совета');
@@ -23,7 +23,7 @@ test('meetingNotifyText повторяет текст council-meeting-notify.php
   assert.equal(lines[5], 'Дежурный председатель: Елена Моисеенко');
   assert.equal(lines[6], 'Дежурный секретарь: Александр Бобков');
   assert.equal(lines[8], 'Повестка встречи в приложении:');
-  assert.equal(lines[9], 'https://t.me/SkazKray_bot/sovet?startapp=c292ZXQ');
+  assert.equal(lines[9], 'https://t.me/SkazKray_bot/sovet?startapp=L3NvdmV0L3BvdmVzdGth');
 });
 
 test('meetingNotifyText переносит пустые поля без «undefined»', () => {
@@ -38,15 +38,15 @@ test('meetingNotifyTextHtml делает «Повестка встречи в п
     'Сказочный Терем, 1-й этаж',
     'Елена Моисеенко',
     'Александр Бобков',
-    'https://t.me/SkazKray_bot/sovet?startapp=c292ZXQ',
+    'https://t.me/SkazKray_bot/sovet?startapp=L3NvdmV0L3BvdmVzdGth',
   );
   const lines = text.split('\n');
   assert.equal(lines[0], '🗓 Сегодня встреча Попечительского совета');
   assert.equal(
     lines[8],
-    '<a href="https://t.me/SkazKray_bot/sovet?startapp=c292ZXQ">Повестка встречи в приложении</a>',
+    '<a href="https://t.me/SkazKray_bot/sovet?startapp=L3NvdmV0L3BvdmVzdGth">Повестка встречи в приложении</a>',
   );
-  assert.ok(!text.includes('https://t.me/SkazKray_bot/sovet?startapp=c292ZXQ\n'));
+  assert.ok(!text.includes('https://t.me/SkazKray_bot/sovet?startapp=L3NvdmV0L3BvdmVzdGth\n'));
 });
 
 test('meetingNotifyTextHtml экранирует HTML в полях', () => {

@@ -1,0 +1,8 @@
+{
+  "post-announce:zimnij-skazochnyj-kraj:max": {
+    "messageId": "sent-manually-2026-12-08",
+    "target": "max-channel",
+    "sentAt": "2026-12-08T12:00:00.000Z",
+    "note": "Отправлено боевым запуском 08.12.2026; скрипт не распознал ответ MAX (bug чтения тела undici), messageId неизвестен — записано вручную против дубля"
+  }
+}

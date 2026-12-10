@@ -17,6 +17,7 @@ import { TelegramBot } from './telegramBot';
 import { sendMaxMessage } from './max';
 import { applyDutyRotation } from './councilDuty';
 import { councilAppLink } from './councilLinks';
+import { BotOutboxRepository } from './botOutbox';
 
 /** Текст уведомления — порт $makeText из council-meeting-notify.php. */
 export function meetingNotifyText(
@@ -134,12 +135,12 @@ export async function runMeetingNotify(
 
   const recipients = await notifyRecipients();
   const textMax = meetingNotifyText(
-    meeting.meetingDate, meeting.place, meeting.dutyChair, meeting.dutySecretary, councilAppLink('max'),
+    meeting.meetingDate, meeting.place, meeting.dutyChair, meeting.dutySecretary, councilAppLink('max', '/sovet/povestka'),
   );
   // В Telegram «Повестка встречи в приложении» — гиперссылка (parse_mode: HTML);
   // MAX разметку не поддерживает — там обычный текст со ссылкой отдельной строкой.
   const textTg = meetingNotifyTextHtml(
-    meeting.meetingDate, meeting.place, meeting.dutyChair, meeting.dutySecretary, councilAppLink('tg'),
+    meeting.meetingDate, meeting.place, meeting.dutyChair, meeting.dutySecretary, councilAppLink('tg', '/sovet/povestka'),
   );
 
   if (opts.dryRun) {
@@ -158,23 +159,40 @@ export async function runMeetingNotify(
   const maxToken = process.env.SKAZKRAY_MAX_BOT_TOKEN || '';
   let sent = 0;
   let failed = 0;
+  const outbox = new BotOutboxRepository();
 
   for (const r of recipients.tg) {
     if (tgToken === '') break;
-    const ok = (await TelegramBot.sendMessage(tgToken, String(r.telegramId), textTg, {
+    const sentMsg = await TelegramBot.sendMessage(tgToken, String(r.telegramId), textTg, {
       parseMode: 'HTML',
-    })) !== null;
-    if (ok) sent++;
-    else {
+    });
+    if (sentMsg) {
+      await outbox.record({
+        platform: 'telegram',
+        chatId: String(r.telegramId),
+        messageId: String(sentMsg.messageId),
+        type: 'meeting_notify',
+        payload: { text: textTg },
+      });
+      sent++;
+    } else {
       failed++;
       console.error(`meetingNotify: Telegram не доставлено: ${r.name}`);
     }
   }
   for (const r of recipients.max) {
     if (maxToken === '') break;
-    const ok = await sendMaxMessage(maxToken, String(r.maxUserId), textMax);
-    if (ok) sent++;
-    else {
+    const msgId = await sendMaxMessage(maxToken, String(r.maxUserId), textMax);
+    if (msgId) {
+      await outbox.record({
+        platform: 'max',
+        chatId: String(r.maxUserId),
+        messageId: msgId,
+        type: 'meeting_notify',
+        payload: { text: textMax },
+      });
+      sent++;
+    } else {
       failed++;
       console.error(`meetingNotify: MAX не доставлено: ${r.name}`);
     }

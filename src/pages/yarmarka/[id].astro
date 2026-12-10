@@ -1,0 +1,170 @@
+---
+import Base from '../../layouts/Base.astro';
+
+export async function getStaticPaths() {
+  // На статической сборке получаем список ID товаров из API
+  // В продакшене это будет работать на Vercel с SSR
+  // Для локальной сборки без API вернём пустой список
+  try {
+    const res = await fetch('https://skaz-kray.ru/api/public/products', { cache: 'no-store' });
+    if (res.ok) {
+      const products = await res.json();
+      return products
+        .filter((p) => p.visibility === 'public' && p.status === 'published')
+        .map((p) => ({ params: { id: String(p.id) } }));
+    }
+  } catch (e) {
+    console.warn('[yarmarka/[id]] Could not fetch product list for static paths:', e.message);
+  }
+  return [];
+}
+---
+<Base title="Товар" description="Карточка товара на Сказочной Ярмарке.">
+  <div class="wrap sec">
+    <p id="status" class="meta" role="status">Загружаем товар…</p>
+
+    <article id="product" class="product-card" hidden>
+      <header class="product-head">
+        <nav class="crumbs" aria-label="Хлебные крошки">
+          <a href="/">Главная</a><span>/</span><a href="/yarmarka/">Ярмарка</a>
+        </nav>
+        <h1 id="pTitle"></h1>
+        <div class="product-meta">
+          <span id="pPrice" class="product-price"></span>
+        </div>
+      </header>
+
+      <div class="product-body">
+        <div id="pGallery" class="product-gallery"></div>
+        <p id="pDesc" class="product-description"></p>
+        <p class="product-contact"><strong>Как связаться:</strong> <span id="pContact"></span></p>
+        <p id="pSeller" class="product-seller"></p>
+      </div>
+    </article>
+
+    <p class="foot"><a href="/yarmarka/">← Назад на Ярмарку</a></p>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var statusEl = document.getElementById('status');
+      var productEl = document.getElementById('product');
+      // Извлекаем ID из URL вида /yarmarka/123/
+      var pathParts = window.location.pathname.split('/').filter(Boolean);
+      var productId = pathParts[pathParts.length - 1];
+
+      function show(msg) { if (statusEl) statusEl.textContent = msg; }
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+        });
+      }
+      function priceLine(p) {
+        if (!p.price) return '';
+        return p.price + ' ₽' + (p.unit ? ' / ' + p.unit : '');
+      }
+      function imageUrl(path) {
+        if (!path) return null;
+        if (path.startsWith('tg:')) {
+          return '/api/tg-media/' + path.slice(3) + '.jpg';
+        }
+        return '/uploads/' + path;
+      }
+      function contactLinks(contact) {
+        var phoneMatch = String(contact).match(/^\+?7[\s\(]?(\d{3})[\s\)]?(\d{3})[\s-]?(\d{2})[\s-]?(\d{2})$/);
+        var tgMatch = String(contact).match(/^@?([a-zA-Z0-9_]{5,32})$/);
+        var parts = [];
+        if (phoneMatch) {
+          var phone = '+7' + phoneMatch[1] + phoneMatch[2] + phoneMatch[3] + phoneMatch[4];
+          parts.push('<a class="btn" href="tel:' + esc(phone) + '">Позвонить</a>');
+        }
+        if (tgMatch) {
+          var tg = tgMatch[1];
+          parts.push('<a class="btn btn--ghost" href="https://t.me/' + esc(tg) + '" target="_blank" rel="noopener">Написать</a>');
+        }
+        if (!phoneMatch && !tgMatch) {
+          parts.push(esc(contact));
+        }
+        return parts.join(' ');
+      }
+
+      async function load() {
+        try {
+          var res = await fetch('/api/public/products/' + productId, { credentials: 'include', cache: 'no-store' });
+          if (!res.ok) throw new Error('Товар не найден');
+          var data = await res.json();
+          render(data);
+        } catch (e) {
+          show('Не удалось загрузить товар. Возможно, он не опубликован или удалён.');
+          console.error(e);
+        }
+      }
+
+      function render(p) {
+        document.getElementById('pTitle').textContent = p.title;
+        var price = priceLine(p);
+        document.getElementById('pPrice').textContent = price;
+
+        var gallery = document.getElementById('pGallery');
+        if (p.images && p.images.length > 0) {
+          var html = '';
+          p.images.forEach(function (img) {
+            var url = imageUrl(img.path);
+            if (url) html += '<img src="' + esc(url) + '" alt="" loading="lazy">';
+          });
+          gallery.innerHTML = html;
+        }
+
+        document.getElementById('pDesc').innerHTML = esc(p.description || '').replace(/\n/g, '<br>');
+
+        var contactHtml = contactLinks(p.contact);
+        document.getElementById('pContact').innerHTML = contactHtml;
+
+        var sellerName = (p.family && (p.family.nickname || p.family.surname || '')) || '';
+        if (sellerName) {
+          document.getElementById('pSeller').innerHTML = '<strong>Продавец:</strong> ' + esc(sellerName);
+        }
+
+        productEl.hidden = false;
+        statusEl.hidden = true;
+        document.title = p.title + ' — Сказочная Ярмарка';
+      }
+
+      load();
+    })();
+  </script>
+</Base>
+
+<style>
+  .sec { padding-top: 2rem; padding-bottom: 3rem; max-width: 80rem; }
+  .meta { color: var(--muted); font-size: 0.95rem; margin-top: 0.5rem; }
+  .crumbs { font-size: 0.9rem; color: var(--muted); margin-bottom: 1rem; }
+  .crumbs a { color: var(--muted); }
+  .crumbs a:hover { color: var(--green); }
+  .crumbs span { margin: 0 0.5rem; }
+
+  .product-head { margin-bottom: 1.5rem; }
+  .product-head h1 { font-size: var(--step-3); margin-bottom: 0.5rem; }
+  .product-meta { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+  .product-price { font-size: 1.25rem; font-weight: 700; color: var(--green-deep); }
+
+  .product-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem; margin-bottom: 1.5rem; }
+  .product-gallery img { width: 100%; height: auto; border-radius: var(--radius); object-fit: cover; aspect-ratio: 4 / 3; background: var(--ground-2); }
+
+  .product-description { font-size: 1rem; line-height: 1.7; margin-bottom: 1.5rem; }
+  .product-contact { margin-bottom: 1rem; }
+  .product-seller { color: var(--muted); font-size: 0.95rem; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 0.5em;
+    font-weight: 700; font-size: 0.9rem; letter-spacing: 0.02em;
+    padding: 0.6em 1.2em; border-radius: 999px; border: 1.5px solid var(--green);
+    color: var(--green); background: transparent; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn:hover { background: var(--green); color: #fff; text-decoration: none; }
+  .btn--ghost { border-color: var(--line); color: var(--ink); }
+  .btn--ghost:hover { background: var(--ground-2); border-color: var(--line); color: var(--ink); }
+
+  .foot { margin-top: 2.5rem; font-size: 0.95rem; text-align: center; }
+</style>

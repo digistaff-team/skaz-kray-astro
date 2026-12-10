@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace SkazResidents\Service;
 
 use SkazResidents\{Config, TelegramBot, MaxBot};
-use SkazResidents\Repository\CouncilMemberRepository;
+use SkazResidents\Repository\{CouncilMemberRepository, BotOutboxRepository};
 
 /**
  * Личное сообщение новому Дежурному председателю в момент ротации — понедельник
@@ -80,11 +80,14 @@ final class CouncilDutyNotify
         $maxToken = is_array($maxCfg) ? (string) ($maxCfg['bot_token'] ?? '') : '';
         if ($maxToken === '') { $maxToken = (string) (getenv('SKAZKRAY_MAX_BOT_TOKEN') ?: ''); }
 
+        $outbox = new BotOutboxRepository();
         $sent = false;
         if ($tgToken !== '' && !empty($member['telegram_id'])) {
             $text = self::text($chair, $when, $place, self::link(self::base('tg')), true);
             $keyboard = self::ackKeyboard($rotationIndex);
-            if (TelegramBot::sendMessage($tgToken, (string) $member['telegram_id'], $text, null, $keyboard)) {
+            $msgId = TelegramBot::sendMessage($tgToken, (string) $member['telegram_id'], $text, null, $keyboard);
+            if ($msgId) {
+                $outbox->record('telegram', (string) $member['telegram_id'], (string) $msgId, 'duty_notify', ['text' => $text, 'keyboard' => $keyboard]);
                 $sent = true;
             } else {
                 error_log('CouncilDutyNotify: не доставлено в Telegram — ' . $chair);
@@ -93,7 +96,9 @@ final class CouncilDutyNotify
         // В MAX кнопок под сообщением не шлём — там только текст со ссылкой.
         if ($maxToken !== '' && !empty($member['max_user_id'])) {
             $text = self::text($chair, $when, $place, self::link(self::base('max')));
-            if (MaxBot::sendMessage($maxToken, (string) $member['max_user_id'], $text)) {
+            $msgId = MaxBot::sendMessage($maxToken, (string) $member['max_user_id'], $text);
+            if ($msgId) {
+                $outbox->record('max', (string) $member['max_user_id'], $msgId, 'duty_notify', ['text' => $text]);
                 $sent = true;
             } else {
                 error_log('CouncilDutyNotify: не доставлено в MAX — ' . $chair);

@@ -1,0 +1,52 @@
+id	name	email	created_at	likely_duplicate	match_type
+125	Denis Smal'	tg476580@telegram.local	2026-09-30 14:52:24		
+102	Maxim Rytikov	tg1244598649@telegram.local	2026-09-16 05:23:24		
+118	OLGA Vaganova	tg1910705771@telegram.local	2026-09-19 15:31:03		
+129	Tatyana	tg764863867@telegram.local	2026-10-04 13:27:17		
+134	Vladimir Shishkovskiy	tg1007665015@telegram.local	2026-10-17 20:41:47		
+98	Александр	tg1402381653@telegram.local	2026-09-10 04:38:46	maybe	name tokens [александр] -> f81 Александр Бобков
+100	Алексей Грушко	tg918310155@telegram.local	2026-09-10 11:10:01		
+127	Андрей Пиун	tg2088686701@telegram.local	2026-09-30 21:48:46		
+26	Беззубенко Иван	777hat@mail.ru	2026-09-05 12:28:30		
+39	Беккер Андрей	and-becker@yandex.ru	2026-09-05 12:28:31		
+30	Вишневый Сад	aavishnyakov@mail.ru	2026-09-05 12:28:31		
+131	Георгий	tg175114497@telegram.local	2026-10-17 18:48:44		
+25	Горев Алексей	goreva_1080@mail.ru	2026-09-05 12:28:30		
+119	Денис Станин	max37880284@max.local	2026-09-20 06:47:55	maybe	same name as id 128 (both unlinked)
+128	Денис Станин	tg730289248@telegram.local	2026-10-04 06:59:16	maybe	same name as id 119 (both unlinked)
+34	Денисов Сергей	grey5@mail.ru	2026-09-05 12:28:31	maybe	name tokens [сергей] -> f92 Сергей Скрипник
+99	Дмитрий Мира NeiroCoach🌀	tg213522833@telegram.local	2026-09-10 08:10:13	maybe	name tokens [дмитрий] -> f144 Дмитрий Науменко
+58	Дубы колдуны	2131297@gmail.com	2026-09-05 15:36:26		
+123	Жанна Альховская	max54407725@max.local	2026-09-30 10:51:44	maybe	same name as id 132 (both unlinked)
+132	Жанна Альховская	tg1101410660@telegram.local	2026-10-17 19:11:20	maybe	same name as id 123 (both unlinked)
+113	Ирина Денисова	tg1625027582@telegram.local	2026-09-18 09:26:54		
+57	Лучистое сердце	danke8800@yandex.ru	2026-09-05 15:36:26		
+19	Людоговский Александр Васильевич	sverlovod@gmail.com	2026-09-05 12:28:30	maybe	name tokens [александр] -> f81 Александр Бобков
+21	Мазепа Владимир	v.mazepa@rambler.ru	2026-09-05 12:28:30		
+20	Мельников Андрей	jaybaba@mail.ru	2026-09-05 12:28:30		
+32	Мечта	serganna21@mail.ru	2026-09-05 12:28:31		
+33	Отрада	natalie70@yandex.ru	2026-09-05 12:28:31		
+64	Поместье Вагановых	yury.vaganov@gmail.com	2026-09-05 15:36:27		
+67	Поместье Малиновских	kryzhovnik@list.ru	2026-09-05 15:36:27		
+71	Поющие сердца	denius753@gmail.com	2026-09-05 15:36:27		
+31	Процветания	geshakh@ya.ru	2026-09-05 12:28:31		
+104	Радосвет	tg1062964280@telegram.local	2026-09-16 19:29:05	maybe	same name as id 108 (both unlinked)
+108	Радосвет	max10247186@max.local	2026-09-17 07:43:02	maybe	same name as id 104 (both unlinked)
+28	Рассвет	advokatshalkevich@gmail.com	2026-09-05 12:28:31		
+1	Редактор поселения	poselenie@skaz-kray.ru	2026-08-28 12:21:03		
+37	Рыбин Дмитрий	insight.me77@gmail.com	2026-09-05 12:28:31	maybe	name tokens [дмитрий] -> f144 Дмитрий Науменко
+29	Светлое	mymindq@mail.ru	2026-09-05 12:28:31		
+70	свободно	maximuss_77@mail.ru	2026-09-05 15:36:27	maybe	same name as id 72,73,74 (both unlinked)
+72	свободно	apolozov@gmail.com	2026-09-05 15:36:27	maybe	same name as id 70,73,74 (both unlinked)
+73	свободно	pvasilyev@inbox.ru	2026-09-05 15:36:27	maybe	same name as id 70,72,74 (both unlinked)
+74	свободно	iskorka-s@rambler.ru	2026-09-05 15:36:27	maybe	same name as id 70,72,73 (both unlinked)
+136	Сергей	tg1324483212@telegram.local	2026-10-17 21:56:29	maybe	name tokens [сергей] -> f92 Сергей Скрипник
+139	Сергей Альховский	tg1205536730@telegram.local	2026-10-18 08:34:30	maybe	name tokens [сергей] -> f92 Сергей Скрипник
+110	Серёга	max67765006@max.local	2026-09-17 09:46:05		
+18	Солнечное	lastcorsair@gmail.com	2026-09-05 12:28:30		
+23	Стерхов Николай	n_n_sterhov@mail.ru	2026-09-05 12:28:30		
+109	Татьяна	max284218652@max.local	2026-09-17 08:06:29	maybe	name tokens [татьяна] -> f96 Татьяна Рытикова
+138	ТС	tg5866013317@telegram.local	2026-10-18 00:24:21		
+27	Ура	kod12@mail.ru	2026-09-05 12:28:31		
+137	Я	tg1653359149@telegram.local	2026-10-17 22:35:11		
+36	Ярослав Радосвет	radosvety@mail.ru	2026-09-05 12:28:31		

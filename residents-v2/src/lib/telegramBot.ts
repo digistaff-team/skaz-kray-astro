@@ -24,6 +24,8 @@ export interface SentMessage {
   chatId: string;
 }
 
+import { BotOutboxRepository } from './botOutbox';
+
 const API = 'https://api.telegram.org';
 const TIMEOUT_MS = 10_000;
 
@@ -89,6 +91,7 @@ export const TelegramBot = {
   /**
    * Отправить сообщение. Возвращает messageId — он нужен, чтобы потом убрать
    * кнопки через editMessageText (как TelegramBot::sendMessage в легаси).
+   * Автоматически записывает сообщение в bot_outbox для последующего редактирования/удаления.
    */
   async sendMessage(
     token: string,
@@ -110,6 +113,21 @@ export const TelegramBot = {
       | { message_id?: number; chat?: { id?: number | string } }
       | null;
     if (!result?.message_id) return null;
+
+    // Автоматически записываем в outbox (тип 'auto' — вызывающий может перезаписать при необходимости)
+    try {
+      const outbox = new BotOutboxRepository();
+      await outbox.record({
+        platform: 'telegram',
+        chatId,
+        messageId: String(result.message_id),
+        type: 'auto',
+        payload: { text },
+      });
+    } catch {
+      // Ошибка записи в outbox не должна ломать отправку
+    }
+
     return { messageId: result.message_id, chatId: String(result.chat?.id ?? chatId) };
   },
 
@@ -183,6 +201,7 @@ export const TelegramBot = {
   /**
    * Переписать сообщение. replyMarkup не передан — кнопки снимаются (пустая
    * клавиатура), это нужно после нажатия кнопки: повторное нажатие бессмысленно.
+   * Записывает результат в outbox (type='edit').
    */
   async editMessageText(
     token: string,
@@ -201,7 +220,22 @@ export const TelegramBot = {
     };
     // Пустая inline-клавиатура снимает прежние кнопки.
     params.reply_markup = replyMarkup ?? { inline_keyboard: [] };
-    return (await call(token, 'editMessageText', params)) !== null;
+    const ok = (await call(token, 'editMessageText', params)) !== null;
+    if (ok) {
+      try {
+        const outbox = new BotOutboxRepository();
+        await outbox.record({
+          platform: 'telegram',
+          chatId,
+          messageId: String(messageId),
+          type: 'edit',
+          payload: { text },
+        });
+      } catch {
+        // игнорируем ошибку outbox
+      }
+    }
+    return ok;
   },
 
   /**

@@ -718,3 +718,18 @@ model WaterAlertState {
 
   @@map("water_alert_state")
 }
+
+// Хранение message_id исходящих сообщений ботов (Telegram/MAX) для последующего редактирования/удаления.
+model BotOutbox {
+  id        BigInt   @id @default(autoincrement()) @map("id")
+  platform  String   @db.VarChar(16)  // 'telegram' | 'max'
+  chatId    String   @map("chat_id") @db.VarChar(64)
+  messageId String   @map("message_id") @db.VarChar(64)
+  type      String   @db.VarChar(64)  // meeting_notify, duty_notify, task_notify, auto, edit
+  payload   Json?
+  sentAt    DateTime @default(now()) @map("sent_at")
+
+  @@index([type, sentAt], map: "idx_bot_outbox_type_date")
+  @@index([chatId, messageId], map: "idx_bot_outbox_chat_msg")
+  @@map("bot_outbox")
+}

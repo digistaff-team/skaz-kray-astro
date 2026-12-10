@@ -11,6 +11,7 @@
 import { TelegramBot } from './telegramBot';
 import { db } from './db';
 import { councilAppLink } from './councilLinks';
+import { BotOutboxRepository } from './botOutbox';
 
 export const DUTY_ACK_LABEL = 'Дежурство принял';
 
@@ -84,6 +85,21 @@ export async function notifyNewChair(
     console.error(`DutyNotify: не доставлено — ${chair}`);
     return null;
   }
+
+  // Записываем в outbox для последующего редактирования/удаления
+  try {
+    const outbox = new BotOutboxRepository();
+    await outbox.record({
+      platform: 'telegram',
+      chatId: String(member.telegramId),
+      messageId: String(sent.messageId),
+      type: 'duty_notify',
+      payload: { text, keyboard },
+    });
+  } catch {
+    // игнорируем ошибку outbox
+  }
+
   console.log(`DutyNotify: отправлено "${chair}" (msg_id=${sent.messageId})`);
   return sent;
 }

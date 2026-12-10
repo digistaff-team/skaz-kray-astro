@@ -87,6 +87,16 @@
       "permanent": true
     },
     {
+      "source": "/category/stati/cuisine",
+      "destination": "/category/stati/kopilka-znanij/",
+      "permanent": true
+    },
+    {
+      "source": "/category/stati/cuisine/",
+      "destination": "/category/stati/kopilka-znanij/",
+      "permanent": true
+    },
+    {
       "source": "/yarmarka",
       "destination": "/",
       "permanent": true

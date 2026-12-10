@@ -1,5 +1,5 @@
 // Homepage hero slides + intro blocks.
-// Updated 2026-12-10: reality-based messaging; cover for «Как мы живём» from VK.
+// Updated 2026-12-10: reality-based messaging; covers from VK.
 
 export const slides = [
   { img: '/images/slider/01-reka-shebsh.jpg', title: 'Река Шебш', link: null },
@@ -21,7 +21,7 @@ export const introBlocks = [
   },
   {
     title: 'План и участки',
-    image: '/images/blocks/zdravstvujte.jpg',
+    image: 'https://sun9-70.vkuserphoto.ru/s/v1/ig2/sGNvfCXcHgMNqhzYLYRak0SNl2Lf7Hf2TBP07r2g-4Y82Qaa2UYNmnuSgiwuxlCO8UHCke9TWwAoZBja-mKd0ISx2DpbCw.jpg?quality=95&as=32x24,48x36,72x54,108x81,160x120,240x180,360x270,480x360,540x405,640x480,720x540,1080x810,1280x960&from=bu&cs=1280x0',
     text: 'Свободные участки 1–1,5 га. Стоимость, условия, как добраться и гостевые дни — на странице о поселении.',
     link: '/o-nas/plan-poseleniya/',
     linkText: 'Смотреть план',

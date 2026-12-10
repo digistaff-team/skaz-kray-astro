@@ -27,23 +27,83 @@
   ],
   "redirects": [
     {
+      "source": "/o-nas/obraz-poseleniya",
+      "destination": "/o-nas/",
+      "permanent": true
+    },
+    {
+      "source": "/o-nas/obraz-poseleniya/",
+      "destination": "/o-nas/",
+      "permanent": true
+    },
+    {
+      "source": "/o-nas/pravila",
+      "destination": "/o-nas/",
+      "permanent": true
+    },
+    {
+      "source": "/o-nas/pravila/",
+      "destination": "/o-nas/",
+      "permanent": true
+    },
+    {
+      "source": "/o-nas/chastye-voprosy",
+      "destination": "/o-nas/",
+      "permanent": true
+    },
+    {
+      "source": "/o-nas/chastye-voprosy/",
+      "destination": "/o-nas/",
+      "permanent": true
+    },
+    {
       "source": "/dnevniki-pomestiy",
-      "destination": "/category/dnevniki-pomestij/",
+      "destination": "/category/novosti/",
       "permanent": true
     },
     {
       "source": "/dnevniki-pomestiy/",
-      "destination": "/category/dnevniki-pomestij/",
+      "destination": "/category/novosti/",
+      "permanent": true
+    },
+    {
+      "source": "/category/dnevniki-pomestij",
+      "destination": "/category/novosti/",
+      "permanent": true
+    },
+    {
+      "source": "/category/dnevniki-pomestij/",
+      "destination": "/category/novosti/",
+      "permanent": true
+    },
+    {
+      "source": "/category/stati/skazochnye-reportazhi",
+      "destination": "/category/novosti/",
+      "permanent": true
+    },
+    {
+      "source": "/category/stati/skazochnye-reportazhi/",
+      "destination": "/category/novosti/",
+      "permanent": true
+    },
+    {
+      "source": "/yarmarka",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/yarmarka/",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/pravila/",
+      "destination": "/o-nas/",
       "permanent": true
     },
     {
       "source": "/tag/prazdnik/",
       "destination": "/o-nas/prazdniki/",
-      "permanent": true
-    },
-    {
-      "source": "/pravila/",
-      "destination": "/o-nas/pravila/",
       "permanent": true
     },
     {

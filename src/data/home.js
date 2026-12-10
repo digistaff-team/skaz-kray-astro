@@ -1,5 +1,5 @@
 // Homepage hero slides + intro blocks.
-// Updated 2026-12-10: reality-based messaging.
+// Updated 2026-12-10: reality-based messaging; cover for «Как мы живём» from VK.
 
 export const slides = [
   { img: '/images/slider/01-reka-shebsh.jpg', title: 'Река Шебш', link: null },
@@ -14,7 +14,7 @@ export const slides = [
 export const introBlocks = [
   {
     title: 'Как мы живём',
-    image: '/images/blocks/o-poselenii.jpg',
+    image: 'https://sun9-37.vkuserphoto.ru/s/v1/ig2/0LN9AfV-d31P0wHl2pUEZV7Ux3KKPYI5kfHNtfD_1YZh6xJgQRt_DhdvB1AoHKaTGeRxjoy17Fo-wELK7Tho7I8txI8vCg.jpg?quality=95&as=32x18,48x27,72x40,108x61,160x90,240x135,360x202,480x270,540x303,640x360,720x405,1080x607&from=bu&cs=1080x0',
     text: 'Образ уже живой: он находит отражение в делах, а дела воплощаются в материальном. Мы обычные люди — со своими радостями и разногласиями. Реальность такая, какая есть.',
     link: '/o-nas/',
     linkText: 'О поселении',

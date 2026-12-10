@@ -1,0 +1,111 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Сказочная Ярмарка" description="Товары и услуги жителей поселения Сказочный Край.">
+  <div class="wrap sec">
+    <h1>Сказочная Ярмарка</h1>
+    <p class="meta">
+      Товары и услуги жителей поселения: домашнее, лишнее, услуги рук, фермерские продукты.
+      Договаривайтесь напрямую — контакты в карточке товара.
+    </p>
+
+    <p id="status" class="meta" role="status">Загружаем витрину…</p>
+
+    <form class="filters" id="filters" onsubmit="return false">
+      <input type="search" id="fq" placeholder="Что ищем: название, описание, сосед" aria-label="Поиск по витрине" autocomplete="off" />
+    </form>
+
+    <div id="grid" class="grid"></div>
+
+    <p class="foot"><a href="/">На главную</a></p>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var statusEl = document.getElementById('status');
+      var gridEl = document.getElementById('grid');
+      var fq = document.getElementById('fq');
+      var items = [];
+
+      function show(msg) { if (statusEl) statusEl.textContent = msg; }
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+        });
+      }
+      function priceLine(p) {
+        if (!p.price) return '';
+        return p.price + ' ₽' + (p.unit ? ' / ' + p.unit : '');
+      }
+
+      async function load() {
+        try {
+          var res = await fetch('/api/public/products', { credentials: 'include', cache: 'no-store' });
+          if (!res.ok) throw new Error('Ошибка загрузки');
+          var data = await res.json();
+          items = Array.isArray(data) ? data : [];
+          render();
+        } catch (e) {
+          show('Не удалось загрузить витрину. Попробуйте позже.');
+          console.error(e);
+        }
+      }
+
+      function render() {
+        var q = (fq.value || '').trim().toLowerCase();
+        var shown = items.filter(function (p) {
+          if (!q) return true;
+          var ownerName = (p.family && (p.family.nickname || p.family.surname || '')) || '';
+          var hay = ((p.title || '') + ' ' + (p.description || '') + ' ' + ownerName).toLowerCase();
+          return hay.indexOf(q) !== -1;
+        });
+        if (!shown.length) {
+          gridEl.innerHTML = items.length
+            ? '<p class="meta">Ничего не нашлось. Попробуйте другой запрос.</p>'
+            : '<p class="meta">Витрина пуста. Ждите новых объявлений от соседей!</p>';
+          return;
+        }
+        var html = '';
+        shown.forEach(function (p) {
+          var ownerName = (p.family && (p.family.nickname || p.family.surname || '')) || '';
+          var created = p.createdAt ? new Date(p.createdAt).toLocaleDateString('ru-RU') : '';
+          html += '<button type="button" class="card" data-id="' + p.id + '">' +
+            '<div class="card-body">' +
+            '<strong>' + esc(p.title) + '</strong>' +
+            (priceLine(p) ? '<span class="price">' + esc(priceLine(p)) + '</span>' : '') +
+            '<span class="meta">' + esc(ownerName) + (created ? ' • ' + created : '') + '</span>' +
+            '</div></button>';
+        });
+        gridEl.innerHTML = html;
+      }
+
+      fq.addEventListener('input', render);
+      load();
+    })();
+  </script>
+</Base>
+
+<style>
+  .sec { padding-top: 2rem; padding-bottom: 3rem; max-width: 80rem; }
+  .meta { color: var(--muted); font-size: 0.95rem; margin-top: 0.5rem; }
+  .filters { display: flex; flex-wrap: wrap; gap: 0.55rem; margin: 1.5rem 0 1rem; }
+  .filters input {
+    flex: 1 1 18rem; padding: 0.55rem 0.7rem; font: inherit; color: inherit;
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--ground-2);
+  }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1rem; margin-top: 1rem;
+  }
+  .grid .card {
+    display: block; width: 100%; text-align: left; font: inherit; color: inherit;
+    padding: 0; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--ground-2); cursor: pointer; transition: box-shadow 0.15s ease, transform 0.15s ease;
+  }
+  .grid .card:hover { box-shadow: 0 6px 20px rgba(31,42,32,0.12); transform: translateY(-2px); }
+  .grid .card-body { display: grid; gap: 0.3rem; padding: 1rem 1rem 1.2rem; }
+  .grid .card-body strong { line-height: 1.3; font-size: 1rem; }
+  .grid .price { color: var(--green-deep); font-weight: 700; font-size: 0.95rem; }
+  .grid .card-body .meta { font-size: 0.82rem; color: var(--muted); }
+  .foot { margin-top: 2.5rem; font-size: 0.95rem; text-align: center; }
+</style>

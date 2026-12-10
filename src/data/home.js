@@ -28,7 +28,7 @@ export const introBlocks = [
   },
   {
     title: 'Присоединиться',
-    image: null,
+    image: 'https://sun9-2.vkuserphoto.ru/s/v1/ig2/46pWGhxv5QA2oU0958FvmUDTSUEsRF7DsoKwZXsUmGVbTQj6tLErS5ZQFiD-rrpVQUXqLcELR6e5j9GxUwKAW7G9.jpg?quality=95&as=32x24,48x36,72x54,108x81,160x120,240x180,360x270,480x360,540x405,640x480,720x540,1080x810,1280x960&from=bu&cs=1280x0',
     text: 'Этапы знакомства и вступления, серия писем «Путь в Сказочный Край».',
     link: '/o-nas/novichkam/',
     linkText: 'Новичкам',

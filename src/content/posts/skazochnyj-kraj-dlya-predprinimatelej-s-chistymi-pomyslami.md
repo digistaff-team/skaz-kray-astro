@@ -53,9 +53,5 @@ seoDescription: >-
 <p><strong><em>Сотворим Сказку вместе!</em></strong></p>
 <p>Почитайте наши <a href="/o-nas/novichkam/">7 писем «Путь в Сказочный Край»</a>, сделайте тщательную домашнюю работу (так же детально, как писали бизнес план), поговорите с любимым человеком, прочувствуйте душой, проверьте все критерии. И если вы готовы, если вам всё по душе – то, не откладывая в долгий ящик, заполняйте анкету.</p>
 <p>Мы вас ждём! И ждёт вас Сказочный Край!</p>
-<p><strong><em>Предприниматели с чистыми помыслами, жители «Сказочного Края»:</em></strong></p>
+<p><strong><em>Предприниматели с чистыми помыслами, жители «Сказочного Края»</em></strong></p>
 <figure class="wp-caption aligncenter" style="max-width:221px"><a href="/category/dnevniki-pomestij/pomeste-alxovskix-mechta/"><img class="size-medium wp-image-2064 " alt="alhov-1" src="/wp-content/uploads/2014/03/alhov-1.jpg" width="221" height="300" /></a><figcaption>Сергей и Жанна Альховские, <a href="/category/dnevniki-pomestij/pomeste-alxovskix-mechta/">родовое поместье "Мечта"</a></figcaption></figure>
-<p>&nbsp;</p>
-<p>ПРП "Сказочный Край".</p>
-<p>Наш сайт - <a href="/">/</a><br />
-Группа в Контакте - <a href="http://vk.com/skaz.kray">http://vk.com/skaz.kray </a></p>

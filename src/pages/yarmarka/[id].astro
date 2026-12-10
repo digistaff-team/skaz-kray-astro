@@ -64,9 +64,11 @@ export async function getStaticPaths() {
         return p.price + ' ₽' + (p.unit ? ' / ' + p.unit : '');
       }
       function imageUrl(path) {
+        // Пути в базе: 'tg:<file_id>' или локальные пути
+        // tg-media раздаётся через /tg-media/ (Vercel rewrite → residents-v2 /api/tg-media/)
         if (!path) return null;
         if (path.startsWith('tg:')) {
-          return '/api/tg-media/' + path.slice(3) + '.jpg';
+          return '/tg-media/' + path.slice(3) + '.jpg';
         }
         return '/uploads/' + path;
       }

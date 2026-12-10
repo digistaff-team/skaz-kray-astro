@@ -133,7 +133,13 @@ router.get('/:id', async (req: AuthRequest, res) => {
     const familyId = req.user!.familyId;
     const product = await db.product.findUnique({
       where: { id },
-      include: { family: { select: { name: true } } },
+      include: {
+        family: { select: { name: true } },
+        images: {
+          where: { ownerType: 'product' },
+          orderBy: { sort: 'asc' },
+        },
+      },
     });
     if (!product || (product.status !== 'published' && product.familyId !== familyId)) {
       return res.status(404).json({ error: 'Товар не найден' });
@@ -152,6 +158,7 @@ router.get('/:id', async (req: AuthRequest, res) => {
         familyId: product.familyId,
         publishedAt: product.publishedAt ? product.publishedAt.toISOString() : null,
       },
+      images: product.images,
       ownerName: product.family?.name ?? '',
       isOwner: product.familyId === familyId,
     });

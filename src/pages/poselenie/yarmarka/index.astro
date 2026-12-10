@@ -117,6 +117,15 @@ import Base from '../../../layouts/Base.astro';
         if (!p.price) return '';
         return p.price + ' ₽' + (p.unit ? ' / ' + p.unit : '');
       }
+      function imageUrl(path) {
+        // Пути в базе: 'tg:<file_id>' или локальные пути
+        // tg-media раздаётся через /tg-media/ (Vercel rewrite → residents-v2 /api/tg-media/)
+        if (!path) return null;
+        if (path.startsWith('tg:')) {
+          return '/tg-media/' + path.slice(3) + '.jpg';
+        }
+        return '/uploads/' + path;
+      }
       function authHeaders() {
         var t = '';
         try { t = window.sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
@@ -180,7 +189,12 @@ import Base from '../../../layouts/Base.astro';
         }
         var html = '';
         shown.forEach(function (p) {
+          var imgUrl = null;
+          if (p.images && p.images.length > 0) {
+            imgUrl = imageUrl(p.images[0].path);
+          }
           html += '<button type="button" class="card" data-id="' + p.id + '">' +
+            (imgUrl ? '<div class="card-photo" style="background-image:url(' + esc(imgUrl) + ')"></div>' : '') +
             '<div class="card-body"><strong>' + esc(p.title) + '</strong>' +
             (priceLine(p) ? '<span class="price">' + esc(priceLine(p)) + '</span>' : '') +
             '<span class="meta">' + esc(p.ownerName || '') + '</span></div></button>';
@@ -192,6 +206,7 @@ import Base from '../../../layouts/Base.astro';
         var card = e.target.closest && e.target.closest('.card[data-id]');
         if (card) openDetail(Number(card.getAttribute('data-id')), false);
       });
+
       function openDetail(id, startEdit) {
         api(BASE + '/' + id).then(function (res) {
           if (!res.ok) {
@@ -206,6 +221,15 @@ import Base from '../../../layouts/Base.astro';
           st.className = 'st ' + statusCls(d.product.status);
 
           var info = '';
+          // Фото товара
+          if (d.images && d.images.length > 0) {
+            info += '<div class="detail-gallery">';
+            d.images.forEach(function (img) {
+              var url = imageUrl(img.path);
+              if (url) info += '<img src="' + esc(url) + '" alt="" loading="lazy">';
+            });
+            info += '</div>';
+          }
           if (priceLine(d.product)) info += '<p><strong>Цена:</strong> ' + esc(priceLine(d.product)) + '</p>';
           info += '<p><strong>Продавец:</strong> ' + esc(d.ownerName) + '</p>';
           info += '<p>' + esc(d.product.description).replace(/\n/g, '<br>') + '</p>';
@@ -385,6 +409,15 @@ import Base from '../../../layouts/Base.astro';
   .grid :global(.card-body strong) { line-height: 1.25; }
   .grid :global(.price) { color: inherit; font-weight: 600; font-size: 0.92rem; }
   .grid :global(.card-body .meta) { font-size: 0.85rem; color: var(--muted); }
+  .grid :global(.card) { display: flex; flex-direction: column; }
+  .grid :global(.card-photo) {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background-size: cover;
+    background-position: center;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .grid :global(.card-body) { flex: 1; display: grid; gap: 0.2rem; padding: 0.7rem 0.75rem 0.8rem; }
   /* Scoped-селекторы не матчат динамический HTML (innerHTML без data-astro-cid):
      бейджи/цена/meta в «Моя витрина» и карточке создаются скриптом. */
   .st,
@@ -425,6 +458,19 @@ import Base from '../../../layouts/Base.astro';
   }
   #dInfo { margin-top: 0.7rem; }
   #dInfo :global(p) { margin: 0.4rem 0; }
+  #dInfo :global(.detail-gallery) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 0.6rem;
+    margin: 0.8rem 0;
+  }
+  #dInfo :global(.detail-gallery img) {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--radius);
+    background: var(--ground-2);
+  }
   .form label { display: block; margin-top: 0.85rem; font-size: 0.95rem; color: var(--muted); }
   .form input, .form textarea, .form select {
     display: block; width: 100%; margin-top: 0.3rem; padding: 0.5rem 0.6rem;

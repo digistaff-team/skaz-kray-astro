@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { db } from './db';
 
 /** Хранение message_id исходящих сообщений ботов для последующего редактирования/удаления. */
@@ -29,7 +30,11 @@ export class BotOutboxRepository {
         chatId: input.chatId,
         messageId: input.messageId,
         type: input.type,
-        payload: input.payload ?? null,
+        // Prisma: JSON-поле не принимает null напрямую — нужен JsonNull;
+        // Record<string, unknown> не совпадает с InputJsonValue, приводим явно.
+        payload: input.payload
+          ? (input.payload as Prisma.InputJsonValue)
+          : Prisma.JsonNull,
       },
     });
   }

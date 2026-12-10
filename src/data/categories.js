@@ -1,5 +1,6 @@
 // Category taxonomy mirrored from WordPress (id, slug, name, parent, count).
 // URLs are nested under /category/ preserving WP hierarchy.
+// Updated 2026-12-10: cuisine posts moved to kopilka-znanij.
 
 export const categories = [
   { id: 200, slug: 'novosti', name: 'Новости', parent: 0, count: 0 },
@@ -27,8 +28,8 @@ export const categories = [
   { id: 80, slug: 'procvetaniya', name: 'Поместье «Процветания»', parent: 30, count: 0 },
 
   { id: 51, slug: 'skazochnye-reportazhi', name: '«Сказочные» репортажи', parent: 49, count: 17 },
-  { id: 50, slug: 'kopilka-znanij', name: 'Копилка знаний', parent: 49, count: 3 },
-  { id: 139, slug: 'cuisine', name: 'Сказочная кухня', parent: 49, count: 1 },
+  { id: 50, slug: 'kopilka-znanij', name: 'Копилка знаний', parent: 49, count: 4 },
+  { id: 139, slug: 'cuisine', name: 'Сказочная кухня', parent: 49, count: 0 },
   { id: 142, slug: 'rasteniya-skazochnogo-kraya', name: 'Растения Сказочного Края', parent: 49, count: 0 },
   { id: 150, slug: 'skazochnaya-eko-produkciya', name: 'Сказочная эко-продукция', parent: 49, count: 0 },
 ];

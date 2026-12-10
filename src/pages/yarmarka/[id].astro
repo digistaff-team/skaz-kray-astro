@@ -10,11 +10,12 @@ export async function getStaticPaths() {
     if (res.ok) {
       const products = await res.json();
       return products
-        .filter((p) => p.visibility === 'public' && p.status === 'published')
-        .map((p) => ({ params: { id: String(p.id) } }));
+        .filter((p: any) => p.visibility === 'public' && p.status === 'published')
+        .map((p: any) => ({ params: { id: String(p.id) } }));
     }
-  } catch (e) {
-    console.warn('[yarmarka/[id]] Could not fetch product list for static paths:', e.message);
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.warn('[yarmarka/[id]] Could not fetch product list for static paths:', msg);
   }
   return [];
 }
@@ -56,7 +57,7 @@ export async function getStaticPaths() {
       function show(msg) { if (statusEl) statusEl.textContent = msg; }
       function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
-          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+          return { '&': '&', '<': '<', '>': '>', '"': '"' }[c];
         });
       }
       function priceLine(p) {

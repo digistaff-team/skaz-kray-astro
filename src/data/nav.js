@@ -42,6 +42,8 @@ export const footerNav = [
 
 export const social = [
   { title: 'ВКонтакте', url: 'https://vk.com/skaz.kray' },
+  { title: 'Telegram', url: 'https://t.me/skaz_kray' },
+  { title: 'MAX', url: 'https://max.ru/channel_skazkray' },
 ];
 
 export const site = {

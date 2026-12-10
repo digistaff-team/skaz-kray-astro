@@ -2,22 +2,26 @@
 import Base from '../layouts/Base.astro';
 ---
 <Base title="Сказочная Ярмарка" description="Товары и услуги жителей поселения Сказочный Край.">
-  <div class="wrap sec">
-    <h1>Сказочная Ярмарка</h1>
-    <p class="meta">
-      Товары и услуги жителей поселения: домашнее, лишнее, услуги рук, фермерские продукты.
-      Договаривайтесь напрямую — контакты в карточке товара.
-    </p>
+  <header class="cat-head">
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Хлебные крошки">
+        <a href="/">Главная</a>
+      </nav>
+      <p class="eyebrow">Раздел</p>
+      <h1>Ярмарка</h1>
+    </div>
+  </header>
 
-    <p id="status" class="meta" role="status">Загружаем витрину…</p>
+  <div class="wrap cat-body">
+    <p id="status" class="empty" role="status">Загружаем витрину…</p>
 
     <form class="filters" id="filters" onsubmit="return false">
       <input type="search" id="fq" placeholder="Что ищем: название, описание, сосед" aria-label="Поиск по витрине" autocomplete="off" />
     </form>
 
-    <div id="grid" class="grid"></div>
+    <div id="grid" class="cat-grid"></div>
 
-    <p class="foot"><a href="/">На главную</a></p>
+    <p class="foot"><a href="/">← На главную</a></p>
   </div>
 
   <script is:inline>
@@ -27,7 +31,7 @@ import Base from '../layouts/Base.astro';
       var fq = document.getElementById('fq');
       var items = [];
 
-      function show(msg) { if (statusEl) statusEl.textContent = msg; }
+      function show(msg) { if (statusEl) { statusEl.textContent = msg; statusEl.hidden = false; } }
       function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
           return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -59,6 +63,7 @@ import Base from '../layouts/Base.astro';
           if (!res.ok) throw new Error('Ошибка загрузки');
           var data = await res.json();
           items = Array.isArray(data) ? data : [];
+          if (items.length && statusEl) statusEl.hidden = true;
           render();
         } catch (e) {
           show('Не удалось загрузить витрину. Попробуйте позже.');
@@ -76,28 +81,28 @@ import Base from '../layouts/Base.astro';
         });
         if (!shown.length) {
           gridEl.innerHTML = items.length
-            ? '<p class="meta">Ничего не нашлось. Попробуйте другой запрос.</p>'
-            : '<p class="meta">Витрина пуста. Ждите новых объявлений от соседей!</p>';
+            ? '<p class="empty">Ничего не нашлось. Попробуйте другой запрос.</p>'
+            : '<p class="empty">Пока нет объявлений.</p>';
           return;
         }
         var html = '';
         shown.forEach(function (p) {
           var ownerName = (p.family && (p.family.nickname || p.family.surname || '')) || '';
-          var created = p.createdAt ? new Date(p.createdAt).toLocaleDateString('ru-RU') : '';
           var imgUrl = null;
           if (p.images && p.images.length > 0) {
             imgUrl = imageUrl(p.images[0].path);
           }
           var descExcerpt = excerpt(p.description, 160);
           var price = priceLine(p);
-          html += '<a href="/yarmarka/' + p.id + '" class="pcard">' +
-            (imgUrl ? '<div class="pcard-media"><img src="' + esc(imgUrl) + '" alt="" loading="lazy"></div>' : '') +
+          var url = '/yarmarka/' + p.id + '/';
+          html += '<article class="pcard">' +
+            (imgUrl ? '<a href="' + url + '" class="pcard-media" tabindex="-1" aria-hidden="true"><img src="' + esc(imgUrl) + '" alt="" loading="lazy"></a>' : '') +
             '<div class="pcard-body">' +
             '<time class="pcard-date">' + esc(price) + '</time>' +
-            '<h3 class="pcard-title">' + esc(p.title) + '</h3>' +
+            '<h3 class="pcard-title"><a href="' + url + '">' + esc(p.title) + '</a></h3>' +
             '<p class="pcard-excerpt">' + esc(descExcerpt) + '</p>' +
-            '<a href="/yarmarka/' + p.id + '" class="pcard-more">' + esc(ownerName) + ' →</a>' +
-            '</div></a>';
+            '<a href="' + url + '" class="pcard-more">' + esc(ownerName) + ' →</a>' +
+            '</div></article>';
         });
         gridEl.innerHTML = html;
       }
@@ -109,33 +114,45 @@ import Base from '../layouts/Base.astro';
 </Base>
 
 <style>
-  .sec { padding-top: 2rem; padding-bottom: 3rem; max-width: 80rem; }
-  .meta { color: var(--muted); font-size: 0.95rem; margin-top: 0.5rem; }
-  .filters { display: flex; flex-wrap: wrap; gap: 0.55rem; margin: 1.5rem 0 1rem; }
+  /* Шапка раздела — как в CategoryList.astro */
+  .cat-head { padding: 2.6rem 0 1.6rem; border-bottom: 1px solid var(--line); background: var(--ground-2); }
+  .crumbs { font-size: var(--step--1); color: var(--muted); margin-bottom: 0.9rem; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .crumbs a { color: var(--muted); }
+  .crumbs a:hover { color: var(--green); }
+  .cat-body { padding-top: 2.5rem; }
+  .cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6rem; }
+  .empty { color: var(--muted); }
+  @media (max-width: 900px) { .cat-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .cat-grid { grid-template-columns: 1fr; } }
+
+  /* Карточка товара — как в PostCard.astro */
+  .pcard {
+    display: flex; flex-direction: column;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .pcard:hover { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(31,42,32,0.1); }
+  .pcard-media { display: block; aspect-ratio: 16 / 10; overflow: hidden; background: var(--ground-2); }
+  .pcard-media img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease; }
+  .pcard:hover .pcard-media img { transform: scale(1.04); }
+  .pcard-body { padding: 1.1rem 1.3rem 1.4rem; display: flex; flex-direction: column; flex: 1; }
+  .pcard-date { font-size: var(--step--1); color: var(--green-deep); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+  .pcard-title { font-size: var(--step-1); margin: 0.3rem 0 0.5rem; }
+  .pcard-title a { color: var(--ink); }
+  .pcard-title a:hover { color: var(--green); text-decoration: none; }
+  .pcard-excerpt { color: var(--muted); font-size: var(--step-0); flex: 1; margin: 0; }
+  .pcard-more { font-weight: 700; font-size: var(--step--1); margin-top: 0.8rem; }
+  @media (prefers-reduced-motion: reduce) { .pcard, .pcard-media img { transition: none; } }
+
+  /* Поиск */
+  .filters { display: flex; flex-wrap: wrap; gap: 0.55rem; margin: 0 0 1.6rem; }
   .filters input {
     flex: 1 1 18rem; padding: 0.55rem 0.7rem; font: inherit; color: inherit;
-    border: 1px solid var(--line); border-radius: var(--radius); background: var(--ground-2);
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--ground);
   }
-  .grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 1rem; margin-top: 1rem;
-  }
-  .pcard {
-    display: block; text-decoration: none; color: inherit;
-    border: 1px solid var(--line); border-radius: var(--radius);
-    background: var(--card); overflow: hidden;
-    transition: box-shadow 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
-  }
-  .pcard:hover { box-shadow: 0 6px 20px rgba(31,42,32,0.12); transform: translateY(-2px); border-color: var(--green); }
-  .pcard-media { position: relative; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; background: var(--ground-2); }
-  .pcard-media img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.2s ease; }
-  .pcard:hover .pcard-media img { transform: scale(1.03); }
-  .pcard-body { display: grid; gap: 0.35rem; padding: 1rem 1rem 1.2rem; }
-  .pcard-date { font-size: 0.88rem; color: var(--green-deep); font-weight: 700; }
-  .pcard-title { font-size: 1rem; line-height: 1.3; margin: 0; }
-  .pcard-title:hover { text-decoration: underline; }
-  .pcard-excerpt { margin: 0; font-size: 0.9rem; color: var(--muted); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .pcard-more { display: inline-block; margin-top: 0.3rem; font-size: 0.85rem; color: var(--muted); font-weight: 500; }
-  .pcard-more:hover { color: var(--green); text-decoration: underline; }
-  .foot { margin-top: 2.5rem; font-size: 0.95rem; text-align: center; }
+  .foot { margin-top: 2.5rem; font-size: 0.95rem; }
 </style>

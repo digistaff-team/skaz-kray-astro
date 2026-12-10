@@ -26,6 +26,20 @@ router.get('/index', async (_req: AuthRequest, res) => {
       orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
       take: 60,
     });
+    // images — полиморфная таблица без FK: связи в Prisma нет, тянем пачкой.
+    const ids = products.map((p) => p.id);
+    const images = ids.length
+      ? await db.image.findMany({
+          where: { ownerType: 'product', ownerId: { in: ids } },
+          orderBy: { sort: 'asc' },
+        })
+      : [];
+    const byProduct = new Map<number, typeof images>();
+    for (const img of images) {
+      const list = byProduct.get(img.ownerId) ?? [];
+      list.push(img);
+      byProduct.set(img.ownerId, list);
+    }
     res.json(
       products.map((p) => ({
         id: p.id,
@@ -38,6 +52,7 @@ router.get('/index', async (_req: AuthRequest, res) => {
         status: p.status,
         familyId: p.familyId,
         ownerName: p.family?.name ?? '',
+        images: (byProduct.get(p.id) ?? []).slice(0, 3),
         publishedAt: p.publishedAt ? p.publishedAt.toISOString() : null,
       })),
     );
@@ -133,17 +148,16 @@ router.get('/:id', async (req: AuthRequest, res) => {
     const familyId = req.user!.familyId;
     const product = await db.product.findUnique({
       where: { id },
-      include: {
-        family: { select: { name: true } },
-        images: {
-          where: { ownerType: 'product' },
-          orderBy: { sort: 'asc' },
-        },
-      },
+      include: { family: { select: { name: true } } },
     });
     if (!product || (product.status !== 'published' && product.familyId !== familyId)) {
       return res.status(404).json({ error: 'Товар не найден' });
     }
+    // images — полиморфная таблица без FK: связи в Prisma нет, тянем отдельно.
+    const images = await db.image.findMany({
+      where: { ownerType: 'product', ownerId: id },
+      orderBy: { sort: 'asc' },
+    });
     res.json({
       product: {
         id: product.id,
@@ -158,7 +172,7 @@ router.get('/:id', async (req: AuthRequest, res) => {
         familyId: product.familyId,
         publishedAt: product.publishedAt ? product.publishedAt.toISOString() : null,
       },
-      images: product.images,
+      images,
       ownerName: product.family?.name ?? '',
       isOwner: product.familyId === familyId,
     });

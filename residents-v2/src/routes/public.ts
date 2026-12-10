@@ -28,16 +28,33 @@ router.get('/products', async (_req, res) => {
       where: { visibility: 'public', status: 'published' },
       include: {
         family: { include: { householdOwners: { include: { household: true } } } },
-        images: {
-          where: { ownerType: 'product' },
-          orderBy: { sort: 'asc' },
-          take: 3,
-        },
       },
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    res.json(products);
+
+    // images — полиморфная таблица без FK (owner_type/owner_id), в schema.prisma
+    // связи с Product нет, поэтому include здесь невозможен: тянем пачкой.
+    const ids = products.map((p) => p.id);
+    const images = ids.length
+      ? await db.image.findMany({
+          where: { ownerType: 'product', ownerId: { in: ids } },
+          orderBy: { sort: 'asc' },
+        })
+      : [];
+    const byProduct = new Map<number, typeof images>();
+    for (const img of images) {
+      const list = byProduct.get(img.ownerId) ?? [];
+      list.push(img);
+      byProduct.set(img.ownerId, list);
+    }
+
+    res.json(
+      products.map((p) => ({
+        ...p,
+        images: (byProduct.get(p.id) ?? []).slice(0, 3),
+      })),
+    );
   } catch (err) {
     console.error('Public products error:', err);
     res.status(500).json({ error: 'Ошибка' });
@@ -52,16 +69,16 @@ router.get('/products/:id', async (req, res) => {
       where: { id },
       include: {
         family: { include: { householdOwners: { include: { household: true } } } },
-        images: {
-          where: { ownerType: 'product' },
-          orderBy: { sort: 'asc' },
-        },
       },
     });
     if (!product || product.visibility !== 'public' || product.status !== 'published') {
       return res.status(404).json({ error: 'Товар не найден' });
     }
-    res.json(product);
+    const images = await db.image.findMany({
+      where: { ownerType: 'product', ownerId: id },
+      orderBy: { sort: 'asc' },
+    });
+    res.json({ ...product, images });
   } catch (err) {
     console.error('Public product show error:', err);
     res.status(500).json({ error: 'Ошибка' });

@@ -7,7 +7,7 @@ export const slides = [
   { img: '/images/slider/04-polya.jpg', title: 'Поля в поселении', link: null },
   { img: '/images/slider/05-vesna.jpg', title: 'Весна в начале марта', link: null },
   { img: '/images/slider/02-sosedi.jpg', title: 'Дружный коллектив соседей', link: null },
-  { img: '/images/slider/06-sozdaem.jpg', title: 'Создаём поселение в Краснодарском крае', link: '/o-nas/' },
+  { img: '/images/slider/06-sozdaem.jpg', title: 'Поселение в Краснодарском крае', link: '/o-nas/' },
   { img: '/images/slider/07-zhdet-tebya.jpg', title: 'Сказочный Край ждёт тебя!', link: '/o-nas/novichkam/' },
 ];
 

@@ -6,9 +6,7 @@ categories:
   - pomeste-grushko-duby-kolduny
 seoTitle: Поместье Грушко на Волшебной поляяне
 seoDescription: ' У нас на 15 поляне «Волшебной» появилось много соседей, все строятся'
----
-
-<p>Всем пламенный привет от семьи Грушко-Рассказовых!<a href="/wp-content/uploads/2014/10/gru38.jpg"><img class="alignnone size-large wp-image-2443" src="/wp-content/uploads/2014/10/gru38.jpg" alt="gru38" width="606" height="388" /></a></p>
+---<p>Всем пламенный привет от семьи Грушко-Рассказовых!<a href="/wp-content/uploads/2014/10/gru38.jpg"><img class="alignnone size-large wp-image-2443" src="/wp-content/uploads/2014/10/gru38.jpg" alt="gru38" width="606" height="388" /></a></p>
 <p>Наконец я созрела, и вот сижу, пишу в ночи не совсем тихой))). Шакалы как на ночную смену приходят и оповещают весь Сказочный край, что пришла ночь и это их время. Кабаны так же ночью ходят в поисках счастья или просто желудя и яблочка.<br />
 А мысль о соседях греет. У нас на 15 поляне «Волшебной» появилось много соседей, все строятся, торопятся под зиму дом поставить и семью укрыть под теплой крышей, с  горячей печкой. Сейчас на нашей поляне строиться пять домов. Все семьи с детками, кто в школу уже ходит, а кто еще пешком под стол. У Лёвы тут большая компания. Соседи потихоньку заводятся помощниками по хозяйству, кто собачонку пригрел, а кто котенка. А кто переехал уже со своими братьями меньшими да еще с декоративными курочками. Петушок каждое утро как будильничек оповещает всех о рассвете дня.<br />
 А у нас какие новости?!</p>
@@ -24,3 +22,15 @@ seoDescription: ' У нас на 15 поляне «Волшебной» появ
 А тут Лёва нашел на грядке кукурузу и огурец, огурцом по-братски с другом поделился.<br />
 А сейчас в октябре будем усиленно огород готовить, саженцы сажать, они уже давно ждут своего часа.  И мне уже не терпится начать создавать на века, постигая мысль создателя.</p>
 <p>&nbsp;</p>
+---
+
+### Навигация
+
+[← Предыдущая запись серии: pomeste-grushko-duby-kolduny-nash-lyubimyj-dedushka-seryozha](pomeste-grushko-duby-kolduny-nash-lyubimyj-dedushka-seryozha/)
+
+[Следующая запись серии →: pomeste-grushko-duby-kolduny-zimnyaya-skazka](pomeste-grushko-duby-kolduny-zimnyaya-skazka/)
+
+[← Предыдущая в рубрике: pomeste-alxovskix-mechta-nash-pereezd-v-rodovoe-pomeste-dom-za-1-nedelyu-i-270-tysyach-rublej](pomeste-alxovskix-mechta-nash-pereezd-v-rodovoe-pomeste-dom-za-1-nedelyu-i-270-tysyach-rublej/)
+
+[Следующая в рубрике →: nashe-znakomstvo-so-skazochnym-kraem](nashe-znakomstvo-so-skazochnym-kraem/)
+

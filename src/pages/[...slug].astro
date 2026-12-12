@@ -103,7 +103,7 @@ if (type === 'redirect') {
     <body><p>Страница переехала: <a href={to}>{to}</a></p></body>
   </html>
 ) : (
-  <Base title={title} description={description} image={ogImage} type={type === 'post' ? 'article' : 'website'}>
+  <Base title={title} description={description} image={ogImage} type={type === 'post' ? 'article' : 'website'} entry={entry}>
     {type === 'page' && <PageArticle entry={entry} />}
     {type === 'post' && <PostArticle entry={entry} />}
     {type === 'category' && <CategoryList cat={cat} posts={posts} children={children} />}

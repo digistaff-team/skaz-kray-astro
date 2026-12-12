@@ -15,9 +15,7 @@ seoDescription: >-
   чистыми помыслами. Кто же это?     Это люди, которые привыкли ставить цели и
   достигать их, люди для которых нет невозможного.     Это люди, готовые творить
   как в духовном, так и в материальном мире.
----
-
-<p>В нашем поселении <a href="/">Сказочный Край</a> живут в гармонии разные и очень интересные семьи. Кто-то сделал приоритетом духовное развитие, кто-то мечтает создать ремесленную мастерскую, кто-то занимается образованием детей. Одни уже активно вовлечены в облагораживание своего Поместья, другие только планируют переезд…</p>
+---<p>В нашем поселении <a href="/">Сказочный Край</a> живут в гармонии разные и очень интересные семьи. Кто-то сделал приоритетом духовное развитие, кто-то мечтает создать ремесленную мастерскую, кто-то занимается образованием детей. Одни уже активно вовлечены в облагораживание своего Поместья, другие только планируют переезд…</p>
 <p>Мы очень разные, но все занимаем активную жизненную позицию и открыты миру. Все мы некогда прочли книги «Звенящие Кедры России» и вдохновлены идеей создания <strong>Родового Поместья</strong> для своего рода!</p>
 <p><img class="aligncenter size-full wp-image-2267" alt="kartina_kinkeyd_1" src="/wp-content/uploads/2014/05/kartina_kinkeyd_1.jpg" width="599" height="480" /></p>
 <p><strong>А ещё в Сказочном Крае живут такие люди, которые называют себя Предпринимателями с чистыми помыслами.</strong></p>
@@ -55,3 +53,15 @@ seoDescription: >-
 <p>Мы вас ждём! И ждёт вас Сказочный Край!</p>
 <p><strong><em>Предприниматели с чистыми помыслами, жители «Сказочного Края»</em></strong></p>
 <figure class="wp-caption aligncenter" style="max-width:221px"><a href="/category/dnevniki-pomestij/pomeste-alxovskix-mechta/"><img class="size-medium wp-image-2064 " alt="alhov-1" src="/wp-content/uploads/2014/03/alhov-1.jpg" width="221" height="300" /></a><figcaption>Сергей и Жанна Альховские, <a href="/category/dnevniki-pomestij/pomeste-alxovskix-mechta/">родовое поместье "Мечта"</a></figcaption></figure>
+---
+
+### Навигация
+
+[← Предыдущая запись серии: pomeste-alxovskix-mechta-glava-1](pomeste-alxovskix-mechta-glava-1/)
+
+[Следующая запись серии →: pomeste-alxovskix-mechta-nash-pereezd-v-rodovoe-pomeste-dom-za-1-nedelyu-i-270-tysyach-rublej](pomeste-alxovskix-mechta-nash-pereezd-v-rodovoe-pomeste-dom-za-1-nedelyu-i-270-tysyach-rublej/)
+
+[← Предыдущая в рубрике: dnevnik-pomestya-dolina-yablon-nemnogo-pro-tvorchestvo](dnevnik-pomestya-dolina-yablon-nemnogo-pro-tvorchestvo/)
+
+[Следующая в рубрике →: dnevnik-pomestya-dolina-yablon-pervye-shagi](dnevnik-pomestya-dolina-yablon-pervye-shagi/)
+

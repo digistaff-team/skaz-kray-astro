@@ -2,18 +2,31 @@
 import { render } from 'astro:content';
 import { ruDate } from '../lib/utils.js';
 import Gallery from './Gallery.astro';
+import Schema from './Schema.astro';
+import { categories as cats, catUrl } from '../data/categories.js';
+
 const { entry } = Astro.props;
 const { title, date, categories = [], gallery = [] } = entry.data;
 // resolve category chips (slug -> name + url) via the category tree
-import { categories as cats, catUrl } from '../data/categories.js';
 const bySlug = Object.fromEntries(cats.map((c) => [c.slug, c]));
 const chips = categories.map((s) => bySlug[s]).filter(Boolean);
 // entry.body — сырой markdown/HTML-исходник, не готовый HTML; компилируем
 // через встроенный конвейер Astro (markdown-синтаксис из Decap CMS форматируется,
 // «сырые» HTML-блоки старых импортированных записей проходят как есть — CommonMark).
 const { Content } = await render(entry);
+
+// BreadcrumbList для JSON-LD
+const breadcrumbs = [
+  { name: 'Главная', url: '/' },
+  ...(chips[0] ? [{ name: chips[0].name, url: catUrl(chips[0]) }] : []),
+  { name: title, url: Astro.url.pathname },
+];
 ---
 <article class="post">
+  {/* JSON-LD: BlogPosting/NewsArticle + BreadcrumbList */}
+  <Schema type={entry.data.categories?.includes('novosti') ? 'NewsArticle' : 'BlogPosting'} entry={entry} url={Astro.url.href} />
+  <Schema type="BreadcrumbList" items={breadcrumbs} />
+
   <header class="post-head wrap">
     <nav class="crumbs" aria-label="Хлебные крошки">
       <a href="/">Главная</a>

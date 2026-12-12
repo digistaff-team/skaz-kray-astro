@@ -5,9 +5,7 @@ categories:
   - skazochnye-reportazhi
   - archive
   - stati
----
-
-<p>Утро пришло и солнце☀ взошло!<br />
+---<p>Утро пришло и солнце☀ взошло!<br />
 Время беседки ещё не прошло!<br />
 Осень в разгаре,&#x1f342; уж скоро Зима, ⛄❄<br />
 Ну а беседку закончить пора!<br />
@@ -34,7 +32,7 @@ categories:
 </figure>
 <p>&nbsp;</p>
 <p>Очень нарядная, Очень Родимая,<br />
-Наша беседка с Любовью <img class="emoji_css" src="https://vk.com/images/blank.gif" alt="❤" /> Творимая!</p>
+Наша беседка с Любовью <img class="emoji_css" src="https://vk.com/images/blank.gif" alt="Несмотря на дождь, чудесные результаты субботника 24 октября" /> Творимая!</p>
 <figure class="wp-caption aligncenter" style="max-width:606px"><a href="/wp-content/uploads/2015/10/besedka31.jpg"><img class="size-full wp-image-4138" src="/wp-content/uploads/2015/10/besedka31.jpg" alt="Несмотря на дождь, чудесные результаты субботника 24 октября" width="606" height="384" /></a></p>
 <figcaption>Несмотря на дождь, чудесные результаты субботника 24 октября</figcaption>
 </figure>
@@ -69,7 +67,7 @@ categories:
 <figcaption>Сергей Руденко и Павел Кашин шлифуют лавочки, а на фоне сама Осень, заглянувшая в наш Сказочный Край!</figcaption>
 </figure>
 <p>&nbsp;</p>
-<p>Ах, сколько Заботы, Любви <img class="emoji_css" src="https://vk.com/images/blank.gif" alt="❤" /> и Тепла!<br />
+<p>Ах, сколько Заботы, Любви <img class="emoji_css" src="https://vk.com/images/blank.gif" alt="Несмотря на дождь, чудесные результаты субботника 24 октября" /> и Тепла!<br />
 Сколько Радости, Творчества, сколько Добра! &#x1f337;<br />
 Благодарность и трепет, и низкий поклон!<br />
 Всем, кто строил, дарил, и кто средства вложил, &#x1f4b3;&#x1f4b6;&#x1f4b8;<br />
@@ -81,7 +79,15 @@ categories:
 <p>&nbsp;</p>
 <p>&#x1f46b; Друзья, посмотрите!!! Вот так мы живём,<br />
 &#x1f3e1; И селение Сказочным Краем зовём!</p>
-<p><a href="/wp-content/uploads/2015/06/DSC_0221.jpg"><img class="aligncenter size-full wp-image-3720" src="/wp-content/uploads/2015/06/DSC_0221.jpg" alt="DSC_0221" width="1500" height="1059" /></a></p>
+<p><a href="/wp-content/uploads/2015/06/DSC_0221.jpg"><img class="aligncenter size-full wp-image-3720" src="/wp-content/uploads/2015/06/DSC_0221.jpg" alt="DSC 0221" width="1500" height="1059" /></a></p>
 <p><audio controls src="/wp-content/uploads/2014/12/Птицы-под-радугой-3dB-.mp3"></audio>[/audio]</p>
 <p>&nbsp;</p>
 <p>Больше фотографий о строительстве Сказочной беседки "Озарение" - в альбоме <a href="https://vk.com/album-51269485_222730516">https://vk.com/album-51269485_222730516</a></p>
+---
+
+### Навигация
+
+[← Предыдущая в рубрике: zhizn-v-skazochnom-krae-glazami-rebenka](zhizn-v-skazochnom-krae-glazami-rebenka/)
+
+[Следующая в рубрике →: vybor-skvazhinnogo-nasosa-dlya-domov-s-avtonomnym-energopotrebleniem](vybor-skvazhinnogo-nasosa-dlya-domov-s-avtonomnym-energopotrebleniem/)
+

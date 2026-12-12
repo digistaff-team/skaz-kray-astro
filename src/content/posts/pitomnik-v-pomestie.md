@@ -6,30 +6,28 @@ categories:
   - pomeste-schastlivoe
 seoTitle: ' Август 2014 года. Питомник. Как мы довезли саженцы и высадили их в питомник в родовом поместье'
 seoDescription: Как мы довезли саженцы и высадили их в питомник в родовом поместье
----
-
-<p>Ранее в нашем дневнике я уже писала, что растительность в августе на участке нас удивила своими разительными изменениями в цвете, фактуре, а главное размере, по сравнению с ней же, но в мае месяце.</p>
+---<p>Ранее в нашем дневнике я уже писала, что растительность в августе на участке нас удивила своими разительными изменениями в цвете, фактуре, а главное размере, по сравнению с ней же, но в мае месяце.</p>
 <p>Если в мае участок был покрыт ярко-зеленым ковром в мелкий желтый цветочек, то в августе все колосилось и цвело пышным цветом, красок и мощи поприбавилось).<!--more--></p>
 <table>
 <tbody>
 <tr>
 <td>
-<figure class="wp-caption alignleft" style="max-width:252px"><a href="/wp-content/uploads/2015/02/kis66.jpg"><img class="wp-image-3064" src="/wp-content/uploads/2015/02/kis66.jpg" alt="май 2014 года" width="252" height="168" /></a><figcaption>май 2014 года</figcaption></figure>
+<figure class="wp-caption alignleft" style="max-width:252px"><a href="/wp-content/uploads/2015/02/kis66.jpg"></a><figcaption>май 2014 года</figcaption></figure>
 </td>
 <td>
-<figure class="wp-caption alignright" style="max-width:253px"><a href="/wp-content/uploads/2015/02/kis57.jpg"><img class="wp-image-3055" src="/wp-content/uploads/2015/02/kis57.jpg" alt="август 2014 года" width="253" height="168" /></a></p>
+<figure class="wp-caption alignright" style="max-width:253px"><a href="/wp-content/uploads/2015/02/kis57.jpg"></a></p>
 <figcaption>август 2014 года</figcaption>
 </figure>
 </td>
 </tr>
 <tr>
 <td>
-<figure class="wp-caption alignleft" style="max-width:257px"><a href="/wp-content/uploads/2015/02/kis67.jpg"><img class="wp-image-3065" src="/wp-content/uploads/2015/02/kis67.jpg" alt="май 2014 года" width="257" height="171" /></a></p>
+<figure class="wp-caption alignleft" style="max-width:257px"><a href="/wp-content/uploads/2015/02/kis67.jpg"></a></p>
 <figcaption>май 2014 года</figcaption>
 </figure>
 </td>
 <td>
-<figure class="wp-caption alignright" style="max-width:255px"><a href="/wp-content/uploads/2015/02/kis58.jpg"><img class="wp-image-3056" src="/wp-content/uploads/2015/02/kis58.jpg" alt="август 2014 года" width="255" height="170" /></a></p>
+<figure class="wp-caption alignright" style="max-width:255px"><a href="/wp-content/uploads/2015/02/kis58.jpg"></a></p>
 <figcaption>август 2014 года</figcaption>
 </figure>
 </td>
@@ -41,12 +39,12 @@ seoDescription: Как мы довезли саженцы и высадили и
 <tbody>
 <tr>
 <td>
-<figure class="wp-caption alignleft" style="max-width:254px"><a href="/wp-content/uploads/2015/02/kis68.jpg"><img class="wp-image-3066" src="/wp-content/uploads/2015/02/kis68.jpg" alt="яблоня и дуб в родовом поместье" width="254" height="169" /></a></p>
+<figure class="wp-caption alignleft" style="max-width:254px"><a href="/wp-content/uploads/2015/02/kis68.jpg"></a></p>
 <figcaption>на переднем плане яблонька, на заднем - молодые дубки, май 2014 года</figcaption>
 </figure>
 </td>
 <td>
-<figure class="wp-caption alignleft" style="max-width:258px"><a href="/wp-content/uploads/2015/02/kis48.jpg"><img class="wp-image-3046" src="/wp-content/uploads/2015/02/kis48.jpg" alt="яблоня и дуб в родовом поместье" width="258" height="388" /></a></p>
+<figure class="wp-caption alignleft" style="max-width:258px"><a href="/wp-content/uploads/2015/02/kis48.jpg"></a></p>
 <figcaption>август 2014 года</figcaption>
 </figure>
 </td>
@@ -62,30 +60,42 @@ seoDescription: Как мы довезли саженцы и высадили и
 <figure class="wp-caption alignleft" style="max-width:594px"><a href="/wp-content/uploads/2015/03/kis71.jpg"><img class="wp-image-3259" src="/wp-content/uploads/2015/03/kis71.jpg" alt="на фото по центру картонные трубы разных размеров после долго путешествия, еще не распакованные" width="594" height="622" /></a></p>
 <figcaption>на фото по центру лишь некоторая часть картонных труб разных размеров после долгого путешествия, еще не распакованные</figcaption>
 </figure>
-<figure class="wp-caption alignleft" style="max-width:615px"><a href="/wp-content/uploads/2015/02/kis37.jpg"><img class="wp-image-3035" src="/wp-content/uploads/2015/02/kis37.jpg" alt="kis37" width="615" height="410" /></a></p>
+<figure class="wp-caption alignleft" style="max-width:615px"><a href="/wp-content/uploads/2015/02/kis37.jpg"></a></p>
 <figcaption>Не все деревца попали в кадр</figcaption>
 </figure>
-<figure class="wp-caption alignleft" style="max-width:601px"><a href="/wp-content/uploads/2015/02/kis38.jpg"><img class=" wp-image-3036" src="/wp-content/uploads/2015/02/kis38.jpg" alt="маленькие сосны" width="601" height="401" /></a></p>
+<figure class="wp-caption alignleft" style="max-width:601px"><a href="/wp-content/uploads/2015/02/kis38.jpg"></a></p>
 <figcaption>маленькие сосны</figcaption>
 </figure>
-<figure class="wp-caption alignleft" style="max-width:584px"><a href="/wp-content/uploads/2015/02/kis39.jpg"><img class="wp-image-3037 " src="/wp-content/uploads/2015/02/kis39.jpg" alt="kis39" width="584" height="389" /></a></p>
+<figure class="wp-caption alignleft" style="max-width:584px"><a href="/wp-content/uploads/2015/02/kis39.jpg"></a></p>
 <figcaption>шикакай</figcaption>
 </figure>
-<figure class="wp-caption alignleft" style="max-width:601px"><a href="/wp-content/uploads/2015/02/kis40.jpg"><img class=" wp-image-3038" src="/wp-content/uploads/2015/02/kis40.jpg" alt="катальпы" width="601" height="401" /></a></p>
+<figure class="wp-caption alignleft" style="max-width:601px"><a href="/wp-content/uploads/2015/02/kis40.jpg"></a></p>
 <figcaption>катальпы</figcaption>
 </figure>
 <p>Как оказалось довезти деревья было только пол дела. Надо было их еще и посадить. Август - месяц сухой и жаркий, земля каменная, чтобы вырыть ямку маленькой лопаткой, надо потратить немало усилий.<br />
-<a href="/wp-content/uploads/2015/02/kis49.jpg"><img class="alignleft size-full wp-image-3047" src="/wp-content/uploads/2015/02/kis49.jpg" alt="kis49" width="640" height="427" /></a><br />
+<a href="/wp-content/uploads/2015/02/kis49.jpg"></a><br />
 Для питомничка мы выбрали место в полутени дубочков, чтобы саженцы не погибли от палящего солнца без полива. В лунки наложили палочек и кусочки картона, полили, сверху замульчировали картоном (от "труб") и толстым слоем скошенной травы.</p>
-<figure class="wp-caption alignleft" style="max-width:640px"><a href="/wp-content/uploads/2015/02/kis51.jpg"><img class="size-full wp-image-3049" src="/wp-content/uploads/2015/02/kis51.jpg" alt="наш питомничек" width="640" height="427" /></a></p>
+<figure class="wp-caption alignleft" style="max-width:640px"><a href="/wp-content/uploads/2015/02/kis51.jpg"></a></p>
 <figcaption>наш питомничек</figcaption>
 </figure>
-<figure class="wp-caption alignleft" style="max-width:640px"><a href="/wp-content/uploads/2015/02/kis45.jpg"><img class="size-full wp-image-3043" src="/wp-content/uploads/2015/02/kis45.jpg" alt="Что бы нам еще тут посадить?" width="640" height="427" /></a></p>
+<figure class="wp-caption alignleft" style="max-width:640px"><a href="/wp-content/uploads/2015/02/kis45.jpg"></a></p>
 <figcaption>Что бы нам еще тут посадить?</figcaption>
 </figure>
 <p>Конечно август месяц - не самое лучшее время для посадки деревьев, солнце печет, дождей нет, но мы постарались максимально облегчить деревьям жизнь на поместье в наше отсутствие.</p>
 <p>Уже скоро мы встретимся с нашими питомцами и узнаем, как прошла зимовка в поместье.<br />
 До скорых встреч!!!</p>
-<figure class="wp-caption alignleft" style="max-width:640px"><a href="/wp-content/uploads/2015/02/kis31.jpg"><img class="size-full wp-image-3029" src="/wp-content/uploads/2015/02/kis31.jpg" alt="дорога в Сказочный край" width="640" height="427" /></a></p>
+<figure class="wp-caption alignleft" style="max-width:640px"><a href="/wp-content/uploads/2015/02/kis31.jpg"></a></p>
 <figcaption>дорога в Сказочный Край</figcaption>
 </figure>
+---
+
+### Навигация
+
+[← Предыдущая запись серии: nasha-skazochnaya-rechka-pomeste-schastlivoe](nasha-skazochnaya-rechka-pomeste-schastlivoe/)
+
+[Следующая запись серии →: vozmozhnost-nablyudat](vozmozhnost-nablyudat/)
+
+[← Предыдущая в рубрике: nasha-skazochnaya-rechka-pomeste-schastlivoe](nasha-skazochnaya-rechka-pomeste-schastlivoe/)
+
+[Следующая в рубрике →: nasha-pervaya-zima-proshla-na-ura](nasha-pervaya-zima-proshla-na-ura/)
+

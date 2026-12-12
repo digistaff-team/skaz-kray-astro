@@ -6,9 +6,8 @@ categories:
 seoTitle: >-
   Поселение Сказочный край. Приглашаем на праздник ЯБЛОЧНЫЙ СПАС! 24 августа
   2013 года
----
-
-<p>Друзья! <strong>Приглашаем на праздник ЯБЛОЧНЫЙ СПАС!</strong><br />
+noindex: true
+---<p>Друзья! <strong>Приглашаем на праздник ЯБЛОЧНЫЙ СПАС!</strong><br />
 Когда: 24 августа (суббота). НАЧАЛО <strong>в 14:00</strong>!<br />
 Где: селение родовых поместий Сказочный Край (Краснодарский край, Северский район, близ станицы Григорьевская)</p>
 <p><a href="/wp-content/uploads/2013/08/skazka4.jpeg"><img class="aligncenter size-full wp-image-1913" alt="skazka4" src="/wp-content/uploads/2013/08/skazka4.jpeg" width="340" height="415" /></a><br />
@@ -19,3 +18,11 @@ seoTitle: >-
 <p>Группа селения в Контакте: <a href="http://vk.com/skaz.kray">http://vk.com/skaz.kray</a> (самая актуальная информация о жизни селения)<br />
 Телефоны, как добраться: <a href="/kontakty/ ">/kontakty/ </a><br />
 Наш сайт: <a href="/">/</a></p>
+---
+
+### Навигация
+
+[← Предыдущая в рубрике: Приглашаем на ПРАЗДНИК ТРЁХ ЭНЕРГИЙ: земли, воздуха и воды. 1-2 июня 2013 года](priglashaem-na-prazdnik-tryox-energij-zemli-vozduxa-i-vody-troica-1-2-iyunya-2013-goda/)
+
+[Следующая в рубрике →: blagodare](blagodare/)
+

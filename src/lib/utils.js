@@ -61,8 +61,11 @@ export function excerptFrom(entry, len = 180) {
 }
 
 // First image src in a post body (for card thumbnails), or null
+// WP-картинки (/wp-content/uploads/...) давно удалены — они битые,
+// не отдаём их в og:image/превью, падаем на логотип сайта (Base сам подставит).
 export function firstImage(entry) {
   if (entry.data.cover) return entry.data.cover;
   const m = (entry.body || '').match(/<img[^>]+src=["']([^"']+)["']/i);
-  return m ? m[1] : null;
+  if (m && !m[1].startsWith('/wp-content/')) return m[1];
+  return null;
 }

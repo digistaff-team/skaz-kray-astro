@@ -8,6 +8,7 @@ import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import TelegramMiniApp from '../components/TelegramMiniApp.astro';
+import Schema from '../components/Schema.astro';
 
 // bare — экраны разделов приложения (жители /poselenie/* и совет /sovet/*):
 // без сайтового хедера/футера, как app/layout.php и council/layout.php в
@@ -58,6 +59,10 @@ const ogDesc = clip(desc, 120);
   <meta name="twitter:image" content={ogImage} />
   <link rel="icon" type="image/jpeg" href="/images/logo.jpg" />
   <link rel="alternate" type="application/rss+xml" title="Сказочный Край" href="/feed.xml" />
+  {/* JSON-LD Structured Data */}
+  <Schema type="Organization" />
+  {type === 'website' && <Schema type="WebSite" />}
+  {/* BlogPosting/NewsArticle + BreadcrumbList рендерятся в компонентах страниц (PostArticle, PageArticle, CategoryList) */}
   {/* PWA разделов — порт app/layout.php и council/layout.php: манифест и мета
       только для /poselenie/* и /sovet/*. На публичных страницах «установить
       как приложение» быть не должно: там нет сессии, а ярлык открывал бы

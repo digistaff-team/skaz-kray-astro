@@ -11,9 +11,7 @@ seoDescription: >-
   Антон и Дамира. Ребята нам показали речку, с интересом рассказали нам об
   особенностях своего края. В этот же вечер нас пригласили в гости на чай и в
   следующий тоже.
----
-
-<span style="font-size: 11pt; line-height: 115%; font-family: 'Calibri','sans-serif';">В Сказочном Крае мы жили на общей поляне, благодаря этому мы познакомились со многими поселенцами. В первый же день к нам пришли дети поселенцев Андрей, Антон и Дамира. Ребята нам показали речку, с интересом рассказали нам об особенностях своего края. В этот же вечер нас пригласили в гости на чай и в следующий тоже.</span>
+---<span style="font-size: 11pt; line-height: 115%; font-family: 'Calibri','sans-serif';">В Сказочном Крае мы жили на общей поляне, благодаря этому мы познакомились со многими поселенцами. В первый же день к нам пришли дети поселенцев Андрей, Антон и Дамира. Ребята нам показали речку, с интересом рассказали нам об особенностях своего края. В этот же вечер нас пригласили в гости на чай и в следующий тоже.</span>
 
 <span style="font-size: 11pt; line-height: 115%; font-family: 'Calibri','sans-serif';"><a href="/wp-content/uploads/2014/04/gru_3.jpg"><img class="size-large wp-image-2174 aligncenter" alt="gru_3" src="/wp-content/uploads/2014/04/gru_3.jpg" width="606" height="341" /></a></span>
 
@@ -30,3 +28,15 @@ seoDescription: >-
 <span style="font-size: 11pt; line-height: 115%; font-family: 'Calibri','sans-serif';"> Лёва сразу залез на молодой дуб, тем самым высказав свой выбор. Мне с дедушкой Серёжей понравился участок с редколесьем, а Лёше с яблонями. Лёша все нас уговаривал поселиться среди яблонь, в результате оказалось, что участок состоит на половину из яблонь и на половину из редколесья. Вот так вот и совпали наши желания с возможностями. Нам фартило и везло во всем. Чувствовалось, что с лёгкой руки нам помогали высшие силы. В результате у нас замечательное поместье, на котором мы уже творим своё пространство. Живём настоящим и творим будущее!</span>
 
 </p>
+---
+
+### Навигация
+
+[← Предыдущая запись серии: nashe-puteshestvie-do-skazochnogo-kraya](nashe-puteshestvie-do-skazochnogo-kraya/)
+
+[Следующая запись серии →: dnevnik-pomestya-semi-grushko-pereezd-na-nashe-pomeste](dnevnik-pomestya-semi-grushko-pereezd-na-nashe-pomeste/)
+
+[← Предыдущая в рубрике: nashe-puteshestvie-do-skazochnogo-kraya](nashe-puteshestvie-do-skazochnogo-kraya/)
+
+[Следующая в рубрике →: dnevnik-pomestya-semi-grushko-pereezd-na-nashe-pomeste](dnevnik-pomestya-semi-grushko-pereezd-na-nashe-pomeste/)
+

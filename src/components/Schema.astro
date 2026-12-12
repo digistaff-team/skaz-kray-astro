@@ -1,0 +1,126 @@
+---
+// JSON-LD structured data для skaz-kray.ru
+// Использование:
+//   <Schema type="Organization" />
+//   <Schema type="BlogPosting" entry={entry} url={Astro.url.href} />
+//   <Schema type="BreadcrumbList" items={[{name: 'Главная', url: '/'}, {name: 'Рубрика', url: '/category/.../'}]}
+//   <Schema type="WebSite" />
+
+interface Props {
+  type: 'Organization' | 'BlogPosting' | 'NewsArticle' | 'BreadcrumbList' | 'WebSite';
+  entry?: any;
+  url?: string;
+  items?: Array<{ name: string; url: string }>;
+  // Organization extras
+  name?: string;
+  logo?: string;
+  sameAs?: string[];
+}
+
+const {
+  type,
+  entry,
+  url = Astro.url.href,
+  items = [],
+  name = 'Сказочный Край',
+  logo = new URL('/images/logo.jpg', Astro.site).href,
+  sameAs = [
+    'https://t.me/SkazKray_bot',
+    'https://vk.com/skaz_kray',
+  ],
+} = Astro.props;
+
+const siteUrl = Astro.site?.href || 'https://skaz-kray.ru';
+
+let jsonLd: any = null;
+
+if (type === 'Organization') {
+  jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name,
+    url: siteUrl,
+    logo,
+    sameAs,
+    address: {
+      '@type': 'PostalAddress',
+      addressCountry: 'RU',
+      addressRegion: 'Краснодарский край',
+      addressLocality: 'Северский район',
+    },
+  };
+}
+
+if (type === 'WebSite') {
+  jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name,
+    url: siteUrl,
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: {
+        '@type': 'EntryPoint',
+        urlTemplate: `${siteUrl}search?q={search_term_string}`,
+      },
+      'query-input': 'required name=search_term_string',
+    },
+  };
+}
+
+if (type === 'BreadcrumbList' && items.length > 0) {
+  jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.name,
+      item: new URL(item.url, siteUrl).href,
+    })),
+  };
+}
+
+if ((type === 'BlogPosting' || type === 'NewsArticle') && entry) {
+  const { title, date, cover, categories = [], seoDescription } = entry.data;
+  const isNews = type === 'NewsArticle' || categories.includes('novosti');
+  const articleType = isNews ? 'NewsArticle' : 'BlogPosting';
+
+  const description = seoDescription || (entry.body ? entry.body.replace(/<[^>]+>/g, ' ').slice(0, 160) : '');
+  const image = cover ? new URL(cover, siteUrl).href : logo;
+
+  jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': articleType,
+    headline: title,
+    description,
+    image,
+    url,
+    datePublished: date,
+    dateModified: date,
+    author: {
+      '@type': 'Organization',
+      name: 'Сказочный Край',
+      url: siteUrl,
+      logo,
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Сказочный Край',
+      url: siteUrl,
+      logo,
+    },
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': url,
+    },
+  };
+}
+
+if (!jsonLd) {
+  // Не рендерим ничего, если схема не сформировалась
+}
+---
+{jsonLd && (
+  <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+)}

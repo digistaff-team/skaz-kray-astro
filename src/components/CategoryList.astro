@@ -1,10 +1,21 @@
 ---
 import PostCard from './PostCard.astro';
+import Schema from './Schema.astro';
 import { catUrl, catById } from '../data/categories.js';
 const { cat, posts, children } = Astro.props;
 const parent = cat.parent ? catById[cat.parent] : null;
+
+// Build breadcrumb chain: Home -> parent -> current category
+const breadcrumbs = [
+  { name: 'Главная', url: '/' },
+  ...(parent ? [{ name: parent.name, url: catUrl(parent) }] : []),
+  { name: cat.name, url: Astro.url.pathname },
+];
 ---
 <div class="cat">
+  {/* JSON-LD: BreadcrumbList for category pages */}
+  <Schema type="BreadcrumbList" items={breadcrumbs} />
+
   <header class="cat-head">
     <div class="wrap">
       <nav class="crumbs" aria-label="Хлебные крошки">

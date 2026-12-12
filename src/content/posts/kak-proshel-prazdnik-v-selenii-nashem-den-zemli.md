@@ -4,9 +4,7 @@ date: '2015-08-01 12:43:02'
 categories:
   - skazochnye-reportazhi
   - archive
----
-
-<p>23&nbsp;июля в&nbsp;жаркий солнечный день собрался народ на&nbsp;праздник большой&nbsp;&mdash; День Земли!<br />
+---<p>23&nbsp;июля в&nbsp;жаркий солнечный день собрался народ на&nbsp;праздник большой&nbsp;&mdash; День Земли!<br />
 Но&nbsp;грустно всем было, так как посмел намедни Кощей Бессмертный похитить &laquo;Программу Возрождения Земли&raquo;.</p>
 <p>И вот, к селянам Ведунья подоспела. В поход всех самых смелых снарядила, на два отряда разделила, чтоб Кощея отыскать быстрее.</p>
 <figure class="wp-caption aligncenter" style="max-width:680px"><a href="/wp-content/uploads/2015/08/TziqYkqR6PU.jpg"><img class="wp-image-3781 size-full" src="/wp-content/uploads/2015/08/TziqYkqR6PU.jpg" alt="День земли в поселении родовых поместий Сказочный Край" width="680" height="1024" /></a><figcaption>Ведунья - Оля Шанина</figcaption></figure>
@@ -129,3 +127,11 @@ categories:
 </figure>
 <p>До новых праздников, друзья!<br />
 С уважением, Сказочные жители.</p>
+---
+
+### Навигация
+
+[← Предыдущая в рубрике: Здоровье в порядке, спасибо зарядке!](zdorove-v-poryadke-spasibo-zaryadke/)
+
+[Следующая в рубрике →: kak-poyavlyayutsya-dorogi-v-poselenii-rodovyx-pomestij-skazochnyj-kraj](kak-poyavlyayutsya-dorogi-v-poselenii-rodovyx-pomestij-skazochnyj-kraj/)
+

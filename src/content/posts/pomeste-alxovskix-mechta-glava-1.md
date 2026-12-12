@@ -4,9 +4,7 @@ date: '2014-03-05 13:08:05'
 categories:
   - dnevniki-pomestij
   - pomeste-alxovskix-mechta
----
-
-<p>Всем света и любви!!!<br />
+---<p>Всем света и любви!!!<br />
 Начнём сказ о нашей семье)))</p>
 <p><a href="/wp-content/uploads/2014/03/alhov-1.jpg"><img class="alignnone size-full wp-image-2064" alt="alhov-1" src="/wp-content/uploads/2014/03/alhov-1.jpg" width="600" height="812" /></a></p>
 <p>Мы встретились совершенно волшебно, влюбились, решили стать семьёй когда-то!<br />
@@ -44,3 +42,13 @@ categories:
 <p>Я открою окно из кухни, а там цветёт и пахнет жасмин и абрикосы, на изгороди нашей, сделанной добротно, будут расти и благоухать кусты из мелких вьющихся роз, всех возможных цветов радуги! Сережа сделает мастерскую для своих очень важных мужских дел. Ещё обязательно создадим погребок, где будем хранить всё, что даст нам Земля.</p>
 <p><a href="/wp-content/uploads/2014/03/alhov-10.jpg"><img class="alignnone size-full wp-image-2073" alt="alhov-10" src="/wp-content/uploads/2014/03/alhov-10.jpg" width="418" height="279" /></a></p>
 <p>В Краснодаре откроем филиал нашей компании «Рада». Хотим вырасти и стать не просто фирмой строительной, а стать центом эко-строительства! Добавив к нашим технологиям ещё все возможные эко-технологии строительства)))</p>
+---
+
+### Навигация
+
+[Следующая запись серии →: skazochnyj-kraj-dlya-predprinimatelej-s-chistymi-pomyslami](skazochnyj-kraj-dlya-predprinimatelej-s-chistymi-pomyslami/)
+
+[← Предыдущая в рубрике: davajte-znakomitsya](davajte-znakomitsya/)
+
+[Следующая в рубрике →: nashe-puteshestvie-do-skazochnogo-kraya](nashe-puteshestvie-do-skazochnogo-kraya/)
+

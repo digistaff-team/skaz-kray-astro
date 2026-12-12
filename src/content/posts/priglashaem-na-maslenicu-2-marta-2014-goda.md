@@ -7,9 +7,7 @@ seoTitle: Приглашаем на Масленицу! 2 марта 2014 год
 seoDescription: >-
   В воскресенье, 2 марта, мы встречаемся под нашим Сказочным дубом, чтобы вместе
   праздновать широкую Масленицу!
----
-
-<p><strong>Друзья! А у нас скоро МАСЛЕНИЦА! Приглашаем всех в гости!</strong></p>
+---<p><strong>Друзья! А у нас скоро МАСЛЕНИЦА! Приглашаем всех в гости!</strong></p>
 <p>В воскресенье, <strong>2 марта</strong>, мы встречаемся под нашим Сказочным дубом, чтобы вместе праздновать широкую Масленицу!</p>
 <p>Будут горячие блины, молодецкие игры, девичьи перепевки, мастера наши покажут свое творчество, и гостям обещаем рассказать всё о Сказочном Крае!)))</p>
 <p><a href="/wp-content/uploads/2014/02/maslenitca2014.jpg"><img class="size-large wp-image-2041 aligncenter" src="/wp-content/uploads/2014/02/maslenitca2014.jpg" alt="maslenitca2014" width="484" height="484" /></a></p>
@@ -35,3 +33,11 @@ seoDescription: >-
 Тел. +7 918 246 95 11, +7 989 813 10 52<br />
 <a href="http://vk.com/away.php?to=http%3A%2F%2Fskaz-kray.ru%2Fkontakty&amp;post=-51269485_834" target="_blank">/kontakty</a></p>
 <p>КОГДА? 2 марта, воскресенье, в 11.00</p>
+---
+
+### Навигация
+
+[← Предыдущая в рубрике: dorozhnyj-vopros-5-otchet-o-vypolnennoj-rabote](dorozhnyj-vopros-5-otchet-o-vypolnennoj-rabote/)
+
+[Следующая в рубрике →: skazochnyj-kraj-dlya-predprinimatelej-s-chistymi-pomyslami](skazochnyj-kraj-dlya-predprinimatelej-s-chistymi-pomyslami/)
+

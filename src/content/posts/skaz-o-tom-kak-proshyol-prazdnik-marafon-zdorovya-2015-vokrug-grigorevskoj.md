@@ -1,5 +1,5 @@
 ---
-title: 'Сказ о том, как прошёл праздник Марафон Здоровья 2015 (вокруг Григорьевской)'
+title: "Сказ: как прошёл Марафон Здоровья 2015 у станции Григорьевская"
 date: '2015-09-24 13:57:54'
 categories:
   - skazochnye-reportazhi
@@ -9,9 +9,7 @@ seoTitle: 'Сказ о том, как прошёл праздник Марафо
 seoDescription: >-
   Жители поселения Сказочный Край провели 20 сентября в ближайшей станице
   Григорьевская большой спортивный праздник - Марафон Здоровья.
----
-
-<p>Жители нашего поселения <a class="mem_link" href="https://vk.com/skaz.kray">Сказочный Край</a> подготовили и провели 20 сентября в ближайшей станице Григорьевская большой спортивный праздник - <a class="mem_link" href="https://vk.com/marafon_grigor2015">Марафон Здоровья</a>.</p>
+---<p>Жители нашего поселения <a class="mem_link" href="https://vk.com/skaz.kray">Сказочный Край</a> подготовили и провели 20 сентября в ближайшей станице Григорьевская большой спортивный праздник - <a class="mem_link" href="https://vk.com/marafon_grigor2015">Марафон Здоровья</a>.</p>
 <p>К 8:00 утра начал собираться народ из станицы <strong>Григорьевской</strong>, из соседних станиц и поселений. Участники регистрировались на различные дистанции от 150 до 3000 метров. Некоторые — сразу на несколько. Всем выдавалась памятная карточка участника с именем, а также длиной маршрута, куда после забега вписывалось время прохождения дистанции.</p>
 <figure class="wp-caption alignnone" style="max-width:602px"><img class="wp-image-4056" src="/wp-content/uploads/2015/09/marafon2015_1.jpg" alt="marafon2015_1" width="602" height="457" /><figcaption>Хор с аккордеоном «Сударушка»</figcaption></figure>
 <p>&nbsp;</p>
@@ -60,3 +58,11 @@ seoDescription: >-
 <figcaption>Финиш 3000 метров от соорганизатора мероприятия — Александра Горенюка</figcaption>
 </figure>
 <p>Больше фотографий - в альбоме <a href="https://vk.com/album-51269485_219052279">https://vk.com/album-51269485_219052279</a></p>
+---
+
+### Навигация
+
+[← Предыдущая в рубрике: 21-iyunya-2015-prazdnik-ivana-kupala-v-poselenii-skazochnyj-kraj](21-iyunya-2015-prazdnik-ivana-kupala-v-poselenii-skazochnyj-kraj/)
+
+[Следующая в рубрике →: raduzhnye-shariki-detskoe-schaste-shou-mylnyx-puzyrej-v-skazochnom-krae](raduzhnye-shariki-detskoe-schaste-shou-mylnyx-puzyrej-v-skazochnom-krae/)
+

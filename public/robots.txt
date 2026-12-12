@@ -1,6 +1,20 @@
 User-agent: *
-Allow: /
-Disallow: /admin/
-Disallow: /editor/
-
-Sitemap: https://skaz-kray.ru/sitemap-index.xml
+Disallow: /cgi-bin/
+Disallow: /wp-
+Disallow: */trackback
+Disallow: */comment-
+Disallow: */feed
+Disallow: /?s=
+Disallow: /xmlrpc.php
+Allow: /wp-content/uploads/
+Host: skaz-kray.ru
+Sitemap: http://skaz-kray.ru/sitemap.xml
+ 
+User-agent: Googlebot-Image
+Allow: /wp-content/uploads/
+ 
+User-agent: YandexImages
+Allow: /wp-content/uploads/
+ 
+User-agent: ia_archiver
+Disallow: /

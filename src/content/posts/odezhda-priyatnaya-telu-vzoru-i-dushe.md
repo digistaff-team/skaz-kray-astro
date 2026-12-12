@@ -5,9 +5,7 @@ categories:
   - bez-rubriki
   - pomeste-shaninyx
   - stati
----
-
-<p style="text-align: center;"><strong>*~*~Мастерская Ольги Шаниной~*~*</strong></p>
+---<p style="text-align: center;"><strong>*~*~Мастерская Ольги Шаниной~*~*</strong></p>
 <p>В июне 2015г. в Сказочном Крае начала работу мастерская по пошиву одежды из льна и хлопка. Сама мастерица, <a class="mem_link" href="https://vk.com/id21159477">Ольга Шанина</a>, описывает её так: здесь создаётся одежда для людей, живущих в гармонии с природой и с собой. Единственное правило — использование натуральных тканей. Всё остальное — модели, крой, размер и форма ограничивается только вашей фантазией.</p>
 <p><img class="aligncenter size-medium wp-image-4487" src="/wp-content/uploads/2016/01/gP5o0ItCco0.jpg" alt="gP5o0ItCco0" width="1620" height="2160" /><br />
 <img class="aligncenter size-medium wp-image-4489" src="/wp-content/uploads/2016/01/hwJVlaUITRA.jpg" alt="hwJVlaUITRA" width="1620" height="2160" /><br />
@@ -31,3 +29,13 @@ categories:
 <p>Многие жители нашего поселения с удовольствием носят её наряды!<br />
 В  *~*~Мастерской Ольги Шаниной~*~* можно посмотреть уже выполненные работы, так и заказать что-то уникальное, своё, о чём мечтали всю жизнь! Присоединяйтесь! :))</p>
 <p>&nbsp;</p>
+---
+
+### Навигация
+
+[← Предыдущая запись серии: dnevnik-rodovogo-pomestya-shaninyx-znakomstvo-so-skazochnym-kraem](dnevnik-rodovogo-pomestya-shaninyx-znakomstvo-so-skazochnym-kraem/)
+
+[← Предыдущая в рубрике: dorogi-skazochnogo-kraya](dorogi-skazochnogo-kraya/)
+
+[Следующая в рубрике →: skazochnyj-les](skazochnyj-les/)
+

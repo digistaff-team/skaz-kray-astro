@@ -3,9 +3,7 @@ title: 'Песня малиновки, или новости из нашего �
 date: '2014-07-08 19:38:33'
 categories:
   - pomeste-malinovskix
----
-
-<figure class="wp-caption aligncenter" style="max-width:465px"><a href="/wp-content/uploads/2014/07/mJgWIFx7pns.jpg"><img class="size-full wp-image-2319" src="/wp-content/uploads/2014/07/mJgWIFx7pns.jpg" alt="Малиновка" width="465" height="477" /></a><figcaption>Малиновка</figcaption></figure>
+---<figure class="wp-caption aligncenter" style="max-width:465px"><a href="/wp-content/uploads/2014/07/mJgWIFx7pns.jpg"><img class="size-full wp-image-2319" src="/wp-content/uploads/2014/07/mJgWIFx7pns.jpg" alt="Малиновка" width="465" height="477" /></a><figcaption>Малиновка</figcaption></figure>
 <p><audio controls src="/wp-content/uploads/2014/07/Priroda_-_Penie_malinovki_muzofon.com_.mp3"></audio>[/audio]</p>
 <p>Малиновка... маленькая птичка с большим потенциалом. Услышав ее переливы в вечерних сумерках, невозможно пройти мимо. Завораживающая разнообразная мелодия, помогающая отключить всякую мысль и слушать лишь ее.</p>
 <p>В Сказочном Краю много разных птиц, заливаются соловушки, кричат куропатки, а вот малиновок нет.</p>
@@ -34,3 +32,11 @@ categories:
 <p>Уж больше года, как мы в селение первый раз пришли. Все наблюдаем за природою в поместье. Отметили деревья все большие, вода весною, где стояла, откуда ветер дует, низины и возвышенности. Поместья образ постепенно рисуем мы в мечтах и воплощаем... Венчание на эту осень мы хотим. Но уж как сложится, там поглядим.</p>
 <p>Пока вот так. До новых записей, друзья!</p>
 <p><em>Женя + Настя</em></p>
+---
+
+### Навигация
+
+[← Предыдущая запись серии: davajte-znakomitsya](davajte-znakomitsya/)
+
+[Следующая запись серии →: nasha-pervaya-zima-proshla-na-ura](nasha-pervaya-zima-proshla-na-ura/)
+

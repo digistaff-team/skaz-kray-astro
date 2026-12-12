@@ -5,9 +5,7 @@ categories:
   - skazochnye-reportazhi
   - archive
   - stati
----
-
-<p style="text-align: center;"><strong>Дороги</strong> - это то, без чего поселение было бы оторвано от внешнего мира. Да и внутри поселения в осенне-зимне-весенний период передвигаться было бы не очень-то приятно.</p>
+---<p style="text-align: center;"><strong>Дороги</strong> - это то, без чего поселение было бы оторвано от внешнего мира. Да и внутри поселения в осенне-зимне-весенний период передвигаться было бы не очень-то приятно.</p>
 <p style="text-align: center;"><a href="/wp-content/uploads/2015/12/WlClttAyrXk.jpg"><img class="aligncenter size-full wp-image-4306" src="/wp-content/uploads/2015/12/WlClttAyrXk.jpg" alt="WlClttAyrXk" width="1000" height="666" /></a><br />
 <strong>Всё начиналось так:</strong></p>
 <p><a href="/wp-content/uploads/2015/12/Ibie6cS0SbI.jpg"><img class="aligncenter size-full wp-image-4309" src="/wp-content/uploads/2015/12/Ibie6cS0SbI.jpg" alt="Ibie6cS0SbI" width="1000" height="666" /></a><br />
@@ -89,3 +87,11 @@ categories:
 <p>Мы желаем всем Поселениям Родовых Поместий, чтобы дорожный проект обязательно был реализован и у вас!</p>
 <p>Продолжение следует :)))</p>
 <p>Фотографии итогов 2015 года подготовил Сергей Руденко.</p>
+---
+
+### Навигация
+
+[← Предыдущая в рубрике: kak-my-gostili-v-skazochnom-krae](kak-my-gostili-v-skazochnom-krae/)
+
+[Следующая в рубрике →: Одежда, приятная телу, взору и душе](odezhda-priyatnaya-telu-vzoru-i-dushe/)
+

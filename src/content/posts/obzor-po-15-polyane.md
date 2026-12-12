@@ -4,9 +4,7 @@ date: '2014-04-28 23:40:17'
 categories:
   - dnevniki-pomestij
   - pomeste-grushko-duby-kolduny
----
-
-<p><a href="/wp-content/uploads/2014/04/gru_9.jpg"><img class="alignnone size-large wp-image-2188" alt="gru_9" src="/wp-content/uploads/2014/04/gru_9.jpg" width="606" height="341" /></a></p>
+---<p><a href="/wp-content/uploads/2014/04/gru_9.jpg"><img class="alignnone size-large wp-image-2188" alt="gru_9" src="/wp-content/uploads/2014/04/gru_9.jpg" width="606" height="341" /></a></p>
 
 <p>Спешу представить всем чудесную, завораживающую и притягивающую 15 поляну. И предлагаю прогуляться по 15 поляне  в поселении Сказочного Края. Пока наша поляна без определенного названия. Но у некоторых ребят, при виде этой поляны возникает ощущение, что она «Волшебная». Наверняка так и есть, если тебя земля этой поляны позвала, значит у тебя будут в жизни происходить чудеса, проверено!</p>
 
@@ -28,3 +26,15 @@ categories:
 Ждем добрых соседей, может она и Вас притянет?!</p>
 
 </p>
+---
+
+### Навигация
+
+[← Предыдущая запись серии: dnevnik-pomestya-semi-grushko-pereezd-na-nashe-pomeste](dnevnik-pomestya-semi-grushko-pereezd-na-nashe-pomeste/)
+
+[Следующая запись серии →: dnevnik-pomestya-semi-grushko-estestvennye-usloviya-zhizni](dnevnik-pomestya-semi-grushko-estestvennye-usloviya-zhizni/)
+
+[← Предыдущая в рубрике: dnevnik-pomestya-semi-grushko-pereezd-na-nashe-pomeste](dnevnik-pomestya-semi-grushko-pereezd-na-nashe-pomeste/)
+
+[Следующая в рубрике →: dnevnik-pomestya-semi-grushko-estestvennye-usloviya-zhizni](dnevnik-pomestya-semi-grushko-estestvennye-usloviya-zhizni/)
+

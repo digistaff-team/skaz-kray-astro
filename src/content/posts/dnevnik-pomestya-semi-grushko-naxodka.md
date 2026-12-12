@@ -9,9 +9,7 @@ seoDescription: >-
   Этот гриб называется трутовик, про него мы узнали от замечательной семьи
   Руденко, они нас им накормили и рассказали, как его готовить, и показали, как
   он выглядит.
----
-
-<p>Всех приветствуем из Сказочного края!</p>
+---<p>Всех приветствуем из Сказочного края!</p>
 <p>Здесь, оказывается, растут вот такие грибы.<a href="/wp-content/uploads/2014/05/gru_21.jpg"><img class="alignnone size-full wp-image-2221" alt="gru_21" src="/wp-content/uploads/2014/05/gru_21.jpg" width="600" height="338" /></a></p>
 <p>Этот гриб называется трутовик, про него мы узнали от замечательной <a href="/category/dnevniki-pomestij/pomeste-rudenko-agudariya/">семьи Руденко</a>, они нас им накормили и рассказали, как его готовить, и показали, как он выглядит.</p>
 <p><a href="/wp-content/uploads/2014/05/gru_22.jpg"><img class="alignnone size-large wp-image-2222" alt="gru_22" src="/wp-content/uploads/2014/05/gru_22.jpg" width="577" height="1024" /></a></p>
@@ -26,3 +24,15 @@ seoDescription: >-
 <p>И получилось так, что с каждым днем название только утверждалась в наших мыслях и чувствах.</p>
 <p><a href="/wp-content/uploads/2014/05/gru_23.jpg"><img class="alignnone size-large wp-image-2220" alt="gru_23" src="/wp-content/uploads/2014/05/gru_23.jpg" width="577" height="1024" /></a></p>
 <p>Пока наши дубы еще «дубки» молодые, зато они сказочно красивые и таинственные и у них все впереди. Скоро и кот появится, который будет ходить с важным видом, и рассказывать про лешего и бабу Ягу.</p>
+---
+
+### Навигация
+
+[← Предыдущая запись серии: dnevnik-pomestya-semi-grushko-estestvennye-usloviya-zhizni](dnevnik-pomestya-semi-grushko-estestvennye-usloviya-zhizni/)
+
+[Следующая запись серии →: pomeste-grushko-duby-kolduny](pomeste-grushko-duby-kolduny/)
+
+[← Предыдущая в рубрике: dnevnik-pomestya-semi-grushko-estestvennye-usloviya-zhizni](dnevnik-pomestya-semi-grushko-estestvennye-usloviya-zhizni/)
+
+[Следующая в рубрике →: Дневник поместья ](dnevnik-pomestya-dolina-yablon-davajte-znakomitsya/)
+

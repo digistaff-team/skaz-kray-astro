@@ -4,9 +4,7 @@ date: '2015-11-03 11:25:56'
 categories:
   - dnevniki-pomestij
   - pomeste-bekkerov
----
-
-<p>В этом году мы собрали первый урожай!</p>
+---<p>В этом году мы собрали первый урожай!</p>
 <p>Летом писать было некогда, а вот осенью есть время на отчет о летних свершениях! Травы у нас в поместье много, а грядок пока мало, а так хотелось посадить побольше.</p>
 <figure class="wp-caption aligncenter" style="max-width:345px"><a href="/wp-content/uploads/2015/11/vh3sjiJuIOI2.jpg"><img class="size-full wp-image-4165" src="/wp-content/uploads/2015/11/vh3sjiJuIOI2.jpg" alt="Лето 2015" width="345" height="500" /></a><figcaption>Осваиваем поместье. Кругом высокая трава, а хочется грядок.</figcaption></figure>
 <p>&nbsp;</p>
@@ -31,3 +29,11 @@ categories:
 <p>Земля под мульчей стала влажная и рассыпчатая. А полив - с крыши! Причём поливают не только дождички, в жару утром конденсат с крыши капает, от перепада температуры. Вполне пермакультурно!</p>
 <p><a href="/wp-content/uploads/2015/11/nJQzZtbB-kU.jpg"><img class="aligncenter size-full wp-image-4174" src="/wp-content/uploads/2015/11/nJQzZtbB-kU.jpg" alt="bekker-10" width="1024" height="768" /></a></p>
 <p>Екатерина, Поместье Беккеров.</p>
+---
+
+### Навигация
+
+[← Предыдущая в рубрике: nasha-pervaya-dynka-ogorod-2015](nasha-pervaya-dynka-ogorod-2015/)
+
+[Следующая в рубрике →: Позвольте представиться, АНДРиКА](pozvolte-predstavitsya-znakomstvo/)
+

@@ -37,16 +37,6 @@
       "permanent": true
     },
     {
-      "source": "/o-nas/pravila",
-      "destination": "/o-nas/",
-      "permanent": true
-    },
-    {
-      "source": "/o-nas/pravila/",
-      "destination": "/o-nas/",
-      "permanent": true
-    },
-    {
       "source": "/o-nas/chastye-voprosy",
       "destination": "/o-nas/",
       "permanent": true
@@ -104,11 +94,6 @@
     {
       "source": "/yarmarka/",
       "destination": "/",
-      "permanent": true
-    },
-    {
-      "source": "/pravila/",
-      "destination": "/o-nas/",
       "permanent": true
     },
     {

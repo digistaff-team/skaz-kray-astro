@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
+    "prebuild": "node scripts/fix-nav-titles.mjs",
     "build": "node --max-old-space-size=4096 ./node_modules/astro/bin/astro.mjs build",
     "preview": "astro preview",
     "check": "astro check"

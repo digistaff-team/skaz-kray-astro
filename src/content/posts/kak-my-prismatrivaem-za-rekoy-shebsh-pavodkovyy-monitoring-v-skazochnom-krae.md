@@ -57,7 +57,8 @@ seoDescription: >-
 
 ---
 
-### Технический блок
+<details>
+<summary><strong>Техническая информация</strong></summary>
 
 **Источник данных**  
 Приложение shebsh-water-level.vercel.app опрашивает открытые данные Росгидромета / АО «Кубаньгидромет» и выдаёт JSON:
@@ -103,3 +104,5 @@ else → calm
 
 **API**  
 `GET https://residents-v2.vercel.app/api/water/panel`
+
+</details>

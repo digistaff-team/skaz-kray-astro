@@ -1,7 +1,7 @@
 ---
 title: 'Как мы присматриваем за рекой Шебш: паводковый мониторинг в Сказочном Крае'
 date: '2026-12-13 12:00:00'
-cover: /images/posts/kak-my-prismatrivaem-za-rekoy-shebsh-cover.jpg
+cover: /images/posts/winter1.jpg
 categories:
   - kopilka-znanij
   - stati

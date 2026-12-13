@@ -26,3 +26,33 @@ Thumbs.db
 # Дампы БД и бэкапы файлов: содержат персональные данные жителей и секреты
 residents_db_*.sql.gz
 residents_files_*.tar.gz
+
+# WordPress-легаси в public/ (копия старого сайта, не для коммита)
+public/wp-admin/
+public/wp-includes/
+public/wp-content/
+public/wp-*.php
+public/xmlrpc.php
+public/license.txt
+public/readme.html
+public/.htaccess
+public/index.php
+public/index.php-old
+public/maxsite-cache*.php
+public/cms-tg-image.js
+public/beget_test.txt
+public/log_*
+public/cache/
+public/_sitemap.xml
+public/_sitemap.xml.gz
+public/abobkov_skazkrcc_*.sql.gz
+
+# Архивы и дампы в корне
+*.tar.gz
+*_skazkrcc_*.sql.gz
+
+# Временные/тестовые файлы
+test.txt
+titles.json
+
+.env*

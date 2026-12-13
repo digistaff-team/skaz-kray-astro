@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
+import { remarkFixNavTitles } from './src/plugins/remark-fix-nav-titles.mjs';
 
 // Static build; the site is served as plain files by nginx on skaz-kray.ru.
 export default defineConfig({
@@ -7,6 +8,9 @@ export default defineConfig({
   trailingSlash: 'always',
   build: {
     format: 'directory', // /pravila/ -> pravila/index.html, preserves WP-style URLs
+  },
+  markdown: {
+    remarkPlugins: [remarkFixNavTitles],
   },
   integrations: [
     sitemap({

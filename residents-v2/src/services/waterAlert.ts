@@ -87,12 +87,19 @@ export async function checkWaterAlert(now: Date = new Date()): Promise<string | 
   return text;
 }
 
-/** Запомнить текущее состояние в БД. */
+/**
+ * Запомнить текущее состояние в БД.
+ *
+ * notifiedAt обновляется только вместе с отправкой: при вызовах «просто
+ * запомнить» поле не трогаем, иначе время последнего сообщения затирается
+ * и shouldNotify() считает тревогу новой — отсюда дубль вне окна REPEAT_HOURS.
+ */
 async function rememberState(status: WaterStatus, levelCm: number, notifiedAt?: Date): Promise<void> {
+  const state = { status, levelCm, ...(notifiedAt ? { notifiedAt } : {}) };
   await db.waterAlertState.upsert({
     where: { id: 1 },
     create: { id: 1, status, levelCm, notifiedAt: notifiedAt ?? null },
-    update: { status, levelCm, notifiedAt: notifiedAt ?? null },
+    update: state,
   });
 }
 

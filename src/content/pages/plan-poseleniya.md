@@ -6,7 +6,7 @@ seoTitle: 'План поселения. Поселение Сказочный к
 seoDescription: План поселения родовых поместий Сказочный край
 ---
 
-<p><strong><a href="/o-nas/">О нас</a> / <a href="/o-nas/obraz-poseleniya/">Образ поселения</a> / План поселения / <a href="/o-nas/pravila/">Правила</a> / <a href="/o-nas/novichkam/">Новичкам</a> / <a href="/o-nas/chastye-voprosy/">Частые вопросы</a> /</strong></p>
+<p><strong><a href="/o-nas/">О нас</a> / План поселения / <a href="/o-nas/novichkam/">Новичкам</a></strong></p>
 <p>Поселение родовых поместий СКАЗОЧНЫЙ КРАЙ расположено в Северском районе Краснодарского края между станицами Григорьевская и Новодмитриевская на правом берегу реки Шебш (от реки до леса).</p>
 <p style="text-align: center;"><a href="/images/plan/Открытая_карта_СК_01.12.2026.png" target="_blank" rel="noopener"><img class="aligncenter size-full" src="/images/plan/Открытая_карта_СК_01.12.2026.png" alt="Карта поселения Сказочный Край с разметкой поместий, улиц и полян" /></a></p>
 <p style="text-align: left;">Размеры поместий - от 1 Га до 1,5 Га.  (<strong>Дороги между участками формируются за счет территории граничащих участков</strong>).</p>

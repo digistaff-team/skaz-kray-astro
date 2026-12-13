@@ -27,6 +27,9 @@ Thumbs.db
 residents_db_*.sql.gz
 residents_files_*.tar.gz
 
+# WordPress-легаси: корневая папка загрузок и копия старого сайта в public/
+/wp-content/
+
 # WordPress-легаси в public/ (копия старого сайта, не для коммита)
 public/wp-admin/
 public/wp-includes/

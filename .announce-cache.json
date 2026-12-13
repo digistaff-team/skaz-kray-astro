@@ -4,5 +4,21 @@
     "target": "max-channel",
     "sentAt": "2026-12-08T12:00:00.000Z",
     "note": "Отправлено боевым запуском 08.12.2026; скрипт не распознал ответ MAX (bug чтения тела undici), messageId неизвестен — записано вручную против дубля"
+  },
+  "post-announce:kak-my-prismatrivaem-za-rekoy-shebsh-pavodkovyy-monitoring-v-skazochnom-krae": {
+    "messageId": 25092,
+    "target": "chat",
+    "sentAt": "2026-12-13T10:48:31.410Z"
+  },
+  "post-announce:kak-my-prismatrivaem-za-rekoy-shebsh-pavodkovyy-monitoring-v-skazochnom-krae:channel": {
+    "messageId": 59,
+    "target": "channel",
+    "sentAt": "2026-12-13T10:48:31.683Z"
+  },
+  "post-announce:kak-my-prismatrivaem-za-rekoy-shebsh-pavodkovyy-monitoring-v-skazochnom-krae:max": {
+    "messageId": "mid.ffffb546a0795fcf01a26f15997d68c0",
+    "target": "max-channel",
+    "sentAt": "2026-12-13T11:06:56.000Z",
+    "note": "Переотправлено с обложкой после фикса загрузки изображений в MAX (POST /uploads + multipart). Текстовая версия удалена."
   }
 }

@@ -281,11 +281,16 @@ function channelTextOf(p, url) {
   return `<b>${p.title}</b>\n\nДорогие друзья! ☀\n\n${firstPara}\n\nЧитайте <a href="${url}">продолжение на сайте</a>\n\n${hashtags}`;
 }
 
-/** Текст для MAX-канала: тот же состав, но plain text (MAX не рендерит HTML). */
+/** Экранирование HTML для MAX (сообщение уходит с format: 'html'). */
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Текст для MAX-канала: тот же состав, HTML (format: html) — ссылка спрятана под «продолжение на сайте». */
 function maxChannelTextOf(p, url) {
   const firstPara = firstSubstantialParagraph(p);
   const hashtags = '#СказочныйКрай #НовостиПоселения #Кубань';
-  return `${p.title}\n\nДорогие друзья! ☀\n\n${firstPara}\n\nЧитайте продолжение на сайте: ${url}\n\n${hashtags}`;
+  return `${escapeHtml(p.title)}\n\nДорогие друзья! ☀\n\n${escapeHtml(firstPara)}\n\nЧитайте <a href="${url}">продолжение на сайте</a>\n\n${hashtags}`;
 }
 
 // ---------- Telegram API ----------
@@ -362,46 +367,143 @@ async function sendMessage(botToken, chatId, text, replyMarkup = null, parseMode
 // ---------- MAX Bot API ----------
 
 /**
+ * Загрузить изображение в MAX и получить токен вложения.
+ *
+ * MAX не принимает внешний URL картинки как вложение к посту
+ * (payload.url даёт «proto.payload: Failed to upload image»), нужна загрузка:
+ *   1) POST /uploads?type=image  → { url, token }
+ *   2) POST <url> multipart/form-data, поле data = файл
+ *   3) в сообщение идёт attachments: [{ type:'image', payload:{ token } }]
+ * Файл берём локальный из public/ — не зависим от доступности сайта.
+ *
+ * @param {string} botToken
+ * @param {string} coverPath - путь из frontmatter, например /images/posts/x-cover.jpg
+ * @returns {Promise<string|null>} токен вложения или null
+ */
+async function uploadMaxImage(botToken, coverPath) {
+  if (!botToken || !coverPath) return null;
+  const rel = coverPath.replace(/^\/+/, '');
+  const filePath = path.isAbsolute(coverPath)
+    ? coverPath
+    : path.join(ROOT, 'public', rel);
+  if (!fs.existsSync(filePath)) {
+    console.error(`MAX upload: файл обложки не найден — ${filePath}`);
+    return null;
+  }
+
+  // 1. Получить URL загрузки.
+  let uploadUrl = '';
+  let uploadToken = '';
+  try {
+    const r = await request(`${MAX_API}/uploads?type=image`, {
+      method: 'POST',
+      headers: { Authorization: botToken },
+    });
+    const txt = await readBodyText(r.body);
+    const info = JSON.parse(txt);
+    if (r.statusCode !== 200 || !info || typeof info.url !== 'string') {
+      console.error(`MAX upload: не получил URL (${r.statusCode}): ${txt.slice(0, 200)}`);
+      return null;
+    }
+    uploadUrl = info.url;
+    uploadToken = typeof info.token === 'string' ? info.token : '';
+  } catch (err) {
+    console.error(`MAX upload: ошибка запроса /uploads — ${err.message}`);
+    return null;
+  }
+
+  // 2. Загрузить файл (multipart/form-data, поле data).
+  // ВАЖНО: собираем multipart вручную (Buffer + Content-Length). undici с
+  // FormData/Blob шлёт chunked-тело, и iu.oneme.ru рвёт соединение
+  // (UND_ERR_SOCKET: other side closed). С фиксированным Content-Length — 200.
+  try {
+    const buf = fs.readFileSync(filePath);
+    const ext = path.extname(filePath).toLowerCase();
+    const mime = ext === '.png' ? 'image/png' : ext === '.gif' ? 'image/gif' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    const boundary = `----maxannounce${Date.now()}${Math.random().toString(16).slice(2)}`;
+    const head = Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="data"; filename="${path.basename(filePath)}"\r\nContent-Type: ${mime}\r\n\r\n`,
+      'utf8'
+    );
+    const tail = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
+    const body = Buffer.concat([head, buf, tail]);
+
+    const up = await request(uploadUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: botToken,
+        'Content-Type': `multipart/form-data; boundary=${boundary}`,
+        'Content-Length': String(body.length),
+      },
+      body,
+    });
+    const upTxt = await readBodyText(up.body);
+    if (up.statusCode !== 200 && up.statusCode !== 201) {
+      console.error(`MAX upload: загрузка файла не удалась (${up.statusCode}): ${upTxt.slice(0, 200)}`);
+      return null;
+    }
+    let upData = null;
+    try { upData = JSON.parse(upTxt); } catch { /* not json */ }
+    // Ответ: { photos: { "0": { token } } } (ключ — индекс фото) либо uploadToken из шага 1.
+    const photo = upData && upData.photos && typeof upData.photos === 'object'
+      ? (upData.photos['0'] || Object.values(upData.photos)[0])
+      : null;
+    const token = uploadToken
+      || (photo && photo.token)
+      || (upData && upData.token)
+      || '';
+    if (!token) {
+      console.error(`MAX upload: в ответе нет токена: ${upTxt.slice(0, 200)}`);
+      return null;
+    }
+    return String(token);
+  } catch (err) {
+    console.error(`MAX upload: ошибка загрузки файла — ${err.message}`);
+    return null;
+  }
+}
+
+/**
  * Отправить пост в MAX-канал: POST https://botapi.max.ru/messages?chat_id=…
  * (контракт — как sendMaxMessage в residents-v2/src/lib/max.ts, только
  * вместо user_id для лички — chat_id канала). Токен — в заголовке Authorization.
  * Возвращает messageId или null.
  * ⚠️ MAX API недоступно через корпоративный прокси — запрос идёт напрямую.
  *
+ * Если передан coverPath, картинка сначала загружается (uploadMaxImage) и
+ * уходит вложением с токеном. Не удалось загрузить — отправляем текстом.
+ *
  * @param {string} botToken - токен бота MAX
  * @param {string} chatId - chat_id MAX-канала (отрицательный, вида -82...)
  * @param {string} text - текст анонса
- * @param {string} [coverUrl] - URL обложки статьи (опционально)
+ * @param {string} [coverPath] - путь обложки из frontmatter (/images/posts/…)
  * @param {boolean} [disableLinkPreview=true] - отключить превью ссылки
  * @param {number} [retries=1] - число попыток (1 = без повторов: MAX API не идемпотентна, повтор после сетевой ошибки даёт дубль в канале)
  * @returns {Promise<string|null>} messageId или null
  */
-async function sendMaxMessage(botToken, chatId, text, coverUrl = '', disableLinkPreview = true, retries = 1) {
+async function sendMaxMessage(botToken, chatId, text, coverPath = '', disableLinkPreview = true, retries = 1) {
   if (!botToken || !chatId || !text) return null;
   const url = `${MAX_API}/messages?chat_id=${encodeURIComponent(chatId)}&disable_link_preview=${!!disableLinkPreview}`;
-  
-  // Формат вложения изображения по MAX Bot API: attachments[{type:'image', payload:{url}}]
-  let body;
-  if (coverUrl) {
-    // coverUrl может быть относительным (/images/posts/...) — сделаем абсолютным
-    const fullCoverUrl = coverUrl.startsWith('http') ? coverUrl : `https://skaz-kray.ru${coverUrl}`;
-    body = JSON.stringify({ 
-      text, 
-      attachments: [{ type: 'image', payload: { url: fullCoverUrl } }] 
-    });
-  } else {
-    body = JSON.stringify({ text });
+
+  // Вложение — только по токену загруженного файла (см. uploadMaxImage).
+  const token = coverPath ? await uploadMaxImage(botToken, coverPath) : null;
+  if (token) {
+    console.log(`MAX: обложка загружена, токен ${token.slice(0, 16)}…`);
+  } else if (coverPath) {
+    console.warn('MAX: обложку загрузить не удалось — отправляю текстом');
   }
-  
-  const options = {
-    method: 'POST',
-    headers: { Authorization: botToken, 'Content-Type': 'application/json' },
-    body,
-  };
+  // format: 'html' — чтобы ссылка была спрятана под словами «продолжение на сайте».
+  const makeBody = (withToken) => JSON.stringify(withToken
+    ? { text, format: 'html', attachments: [{ type: 'image', payload: { token } }] }
+    : { text, format: 'html' });
 
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
-      const { statusCode, body: resBody } = await request(url, options);
+      const { statusCode, body: resBody } = await request(url, {
+        method: 'POST',
+        headers: { Authorization: botToken, 'Content-Type': 'application/json' },
+        body: makeBody(Boolean(token)),
+      });
       const resText = await readBodyText(resBody);
       let data = null;
       try { data = JSON.parse(resText); } catch { /* не JSON */ }
@@ -413,6 +515,23 @@ async function sendMaxMessage(botToken, chatId, text, coverUrl = '', disableLink
       // хотя сообщение на самом деле ушло в канал (дубль при перезапуске).
       if ((statusCode === 200 || statusCode === 201) && data && data.code === undefined) {
         return String(data.message?.id ?? data.message?.message_id ?? 'sent');
+      }
+      // Файл ещё не обработан на стороне MAX — повторяем с паузой, но уже текстом.
+      if (data && data.code === 'attachment.not.ready') {
+        const textOnly = await request(url, {
+          method: 'POST',
+          headers: { Authorization: botToken, 'Content-Type': 'application/json' },
+          body: makeBody(false),
+        });
+        const textOnlyBody = await readBodyText(textOnly.body);
+        let d2 = null;
+        try { d2 = JSON.parse(textOnlyBody); } catch { /* not json */ }
+        if ((textOnly.statusCode === 200 || textOnly.statusCode === 201) && d2 && d2.code === undefined) {
+          console.warn('MAX: вложение не готово — отправил текстом');
+          return String(d2.message?.id ?? d2.message?.message_id ?? 'sent');
+        }
+        console.error(`MAX API error после attachment.not.ready: ${textOnlyBody.slice(0, 200)}`);
+        return null;
       }
       // Ответ есть, но с ошибкой (неверный chat_id, бот не админ и т.п.) — повтор не поможет.
       console.error(`MAX API error (${statusCode}): ${(resText || '').slice(0, 300)}`);

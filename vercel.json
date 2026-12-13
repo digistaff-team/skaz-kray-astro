@@ -5,6 +5,26 @@
   "devCommand": "npm run dev",
   "rewrites": [
     {
+      "source": "/oauth/auth",
+      "destination": "/api/cms-oauth/auth"
+    },
+    {
+      "source": "/oauth/auth/",
+      "destination": "/api/cms-oauth/auth"
+    },
+    {
+      "source": "/oauth/callback",
+      "destination": "/api/cms-oauth/callback"
+    },
+    {
+      "source": "/oauth/callback/",
+      "destination": "/api/cms-oauth/callback"
+    },
+    {
+      "source": "/api/cms-oauth/:path*",
+      "destination": "/api/cms-oauth/:path*"
+    },
+    {
       "source": "/api/(.*)/",
       "destination": "https://residents-v2.vercel.app/api/$1"
     },

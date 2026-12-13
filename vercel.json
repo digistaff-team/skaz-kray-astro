@@ -21,6 +21,10 @@
       "destination": "/api/cms-oauth/callback"
     },
     {
+      "source": "/api/cms-oauth/:path*",
+      "destination": "/api/cms-oauth/:path*"
+    },
+    {
       "source": "/api/(.*)/",
       "destination": "https://residents-v2.vercel.app/api/$1"
     },

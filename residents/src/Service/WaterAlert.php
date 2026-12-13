@@ -129,7 +129,7 @@ final class WaterAlert
             return "\u{1F6A8} Мост под водой: уровень выше полотна дороги на {$roadGapText}. {$tail}";
         }
         if ($gap <= 0) {
-            return "\u{1F6A8} Мост в воде: до нижней кромки {$gapText}. {$tail}";
+            return "\u{1F6A8} Мост в воде: от нижней кромки моста выше на {$gapText}. {$tail}";
         }
         if ($gap <= 30) {
             return "\u{1F6A8} Вода у моста: до нижней кромки {$gapText}. {$tail}";

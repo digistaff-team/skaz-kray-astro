@@ -143,7 +143,7 @@ function message(
     return `🚨 Мост под водой: уровень выше полотна дороги на ${roadGapText}. ${tail}`;
   }
   if (gap <= 0) {
-    return `🚨 Мост в воде: до нижней кромки ${gapText}. ${tail}`;
+    return `🚨 Мост в воде: от нижней кромки моста выше на ${gapText}. ${tail}`;
   }
   if (gap <= 30) {
     return `🚨 Вода у моста: до нижней кромки ${gapText}. ${tail}`;

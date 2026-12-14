@@ -140,6 +140,9 @@ import Base from '../../../layouts/Base.astro';
           .then(function (data) {
             if (data.ok && data.redirect) {
               if (data.token) { try { localStorage.setItem('sovetToken', data.token); } catch (e) {} }
+              // Цель из диплинка бота (/sovet/povestka) уже в data.redirect; сохранённый
+              // ранее редирект (sovetRedirect) не нужен — приоритет у data.redirect.
+              try { sessionStorage.removeItem('sovetRedirect'); } catch (e) {}
               window.location.replace(data.redirect);
               return;
             }

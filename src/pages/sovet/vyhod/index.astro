@@ -23,6 +23,7 @@ import Shell from '../../../components/sovet/Shell.astro';
           .catch(function () {})
           .then(function () {
             try { localStorage.removeItem('sovetToken'); } catch (e) {}
+            try { sessionStorage.removeItem('sovetRedirect'); } catch (e) {}
             // Только куш чистит logout в легаси: Clear-Site-Data: "cache" —
             // куки гаснут сами (clearCookie на сервере), вход жителя не трогаем.
             try { window.caches && caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); }); } catch (e) {}

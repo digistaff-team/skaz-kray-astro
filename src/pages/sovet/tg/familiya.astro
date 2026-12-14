@@ -132,7 +132,14 @@ import Base from '../../../layouts/Base.astro';
           .then(function (res) {
             if (res.ok) {
               if (res.token) { try { localStorage.setItem('sovetToken', res.token); } catch (e) {} }
-              window.location.replace('/sovet/');
+              var dest = '/sovet/';
+              try {
+                var saved = sessionStorage.getItem('sovetRedirect') || '';
+                sessionStorage.removeItem('sovetRedirect');
+                if (saved && (saved === '/sovet' || saved.indexOf('/sovet/') === 0) && saved.indexOf('//') !== 0) dest = saved;
+              } catch (e) {}
+              if (res.redirect && (res.redirect === '/sovet' || res.redirect.indexOf('/sovet/') === 0)) dest = res.redirect;
+              window.location.replace(dest);
               return;
             }
             showError(res.error || 'Ошибка привязки. Попробуйте ещё раз.');

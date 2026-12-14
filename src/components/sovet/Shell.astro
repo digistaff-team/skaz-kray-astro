@@ -73,6 +73,14 @@ const { path, auth = true } = Astro.props;
       .then(function (r) {
         if (r.status === 401) {
           // requireLogin(): нет cookie council_token → экран входа.
+          // Целевую страницу запоминаем — после логина вернёмся сюда же
+          // (диплинк повестки из бота), а не на главную портала.
+          try {
+            var p = window.location.pathname;
+            if ((p === '/sovet' || p.indexOf('/sovet/') === 0) && p.indexOf('/sovet/vhod') !== 0) {
+              sessionStorage.setItem('sovetRedirect', p);
+            }
+          } catch (e) {}
           window.location.replace('/sovet/vhod/');
           return null;
         }
@@ -97,6 +105,7 @@ const { path, auth = true } = Astro.props;
               .catch(function () {})
               .then(function () {
                 try { localStorage.removeItem('sovetToken'); } catch (e) {}
+                try { sessionStorage.removeItem('sovetRedirect'); } catch (e) {}
                 try { window.caches && caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); }); } catch (e) {}
                 window.location.replace('/sovet/vhod/');
               });

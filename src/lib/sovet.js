@@ -46,6 +46,30 @@ export function getToken() {
   try { return localStorage.getItem(STORAGE_KEY) || ''; } catch (e) { return ''; }
 }
 
+/**
+ * Сохранить целевой путь раздела Совета перед уходом на вход (диплинк из бота,
+ * напр. /sovet/povestka): после логина вернём человека туда же, а не на главную.
+ * Без этого повестка по ссылке из Telegram не открывалась: 401 → вход → /sovet/.
+ */
+export function saveSovetRedirect(path) {
+  try {
+    var p = path || window.location.pathname;
+    if (p && (p === '/sovet' || p.indexOf('/sovet/') === 0) && p.indexOf('/sovet/vhod') !== 0) {
+      sessionStorage.setItem('sovetRedirect', p);
+    }
+  } catch (e) {}
+}
+
+/** Забрать (и очистить) сохранённый целевой путь; только внутренний /sovet. */
+export function takeSovetRedirect() {
+  try {
+    var p = sessionStorage.getItem('sovetRedirect') || '';
+    sessionStorage.removeItem('sovetRedirect');
+    if (p && (p === '/sovet' || p.indexOf('/sovet/') === 0) && p.indexOf('//') !== 0) return p;
+  } catch (e) {}
+  return '';
+}
+
 /** Одноразовое сообщение на следующей странице — аналог Flash-сессии. */
 export function flash(type, msg) {
   try { sessionStorage.setItem('sovetFlash', JSON.stringify({ type: type, msg: msg })); } catch (e) {}
@@ -79,6 +103,7 @@ export function api(url, opts) {
   }
   return fetch(apiUrl(url), opts).then(function (r) {
     if (r.status === 401) {
+      saveSovetRedirect();
       window.location.replace('/sovet/vhod/');
       return Promise.reject({ auth: true });
     }

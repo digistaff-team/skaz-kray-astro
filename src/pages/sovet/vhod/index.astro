@@ -29,14 +29,23 @@ import Shell from '../../../components/sovet/Shell.astro';
 
       function getTok() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
       function setTok(t) { try { localStorage.setItem(KEY, t); } catch (e) {} }
+      // Целевой путь (диплинк повестки из бота): после входа вернёмся туда же.
+      function takeRedirect() {
+        try {
+          var p = sessionStorage.getItem('sovetRedirect') || '';
+          sessionStorage.removeItem('sovetRedirect');
+          if (p && (p === '/sovet' || p.indexOf('/sovet/') === 0) && p.indexOf('//') !== 0) return p;
+        } catch (e) {}
+        return '';
+      }
 
-      // Сессия есть — ведём на /sovet/ (порт showLogin: if CouncilAuth::id() → Location /sovet).
+      // Сессия есть — ведём на сохранённый путь или /sovet/ (порт showLogin).
       (function () {
         var t = getTok();
         var hdrs = {};
         if (t) hdrs['Authorization'] = 'Bearer ' + t;
         fetch('https://residents-v2.vercel.app/api/council/me', { headers: hdrs, credentials: 'omit', cache: 'no-store' })
-          .then(function (r) { if (r.ok) window.location.replace('/sovet/'); })
+          .then(function (r) { if (r.ok) window.location.replace(takeRedirect() || '/sovet/'); })
           .catch(function () {});
       })();
 
@@ -62,7 +71,7 @@ import Shell from '../../../components/sovet/Shell.astro';
           .then(function (res) {
             if (res.ok && res.d.ok) {
               if (res.d.token) setTok(res.d.token);
-              window.location.replace(res.d.redirect || '/sovet/');
+              window.location.replace(takeRedirect() || res.d.redirect || '/sovet/');
               return;
             }
             showError(res.d.error || 'Ошибка входа. Попробуйте ещё раз.');

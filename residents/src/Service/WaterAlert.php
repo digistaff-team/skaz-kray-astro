@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace SkazResidents\Service;
 
 use SkazResidents\{Config, MaxBot, TelegramBot};
-use SkazResidents\Repository\{WaterAlertRepository, WaterLevelRepository};
+use SkazResidents\Repository\{WaterAlertRepository, WaterLevelRepository, FamilyRepository};
 
 /**
  * Оповещение группы жителей о подходе воды к мосту. Вызывается часовым cron'ом
@@ -144,14 +144,34 @@ final class WaterAlert
     }
 
     /**
-     * Канал оповещений в Telegram и группа в MAX (адреса — в config.php).
-     * Отдельный ключ telegram.water_alert_chat_id: про воду пишем в свой канал,
-     * а не в общий чат жителей. Не задан — падаем обратно на общий чат.
+     * Рассылка подписчикам: личное сообщение в Telegram тому, кто включил
+     * чек-бокс «Получать уведомления» на панели уровня воды.
+     * Если подписчиков нет — пишем в групповой канал как раньше (резервный вариант).
      */
     private function send(string $text): void
     {
         if ($this->sender !== null) { ($this->sender)($text); return; }
 
+        $subscribers = (new FamilyRepository())->listWaterSubscribers();
+        if ($subscribers !== []) {
+            $tg = Config::get('telegram');
+            $token = is_array($tg) ? (string) ($tg['bot_token'] ?? '') : '';
+            if ($token !== '') {
+                foreach ($subscribers as $sub) {
+                    $tgId = (string) ($sub['telegram_id'] ?? '');
+                    if ($tgId === '') { continue; }
+                    $messageId = TelegramBot::sendMessage($token, $tgId, $text);
+                    if ($messageId !== null) {
+                        TelegramOutbox::record($tgId, $messageId, 'water_alert', 'send', (int) $sub['id'], $text);
+                    } else {
+                        error_log('WaterAlert: личное сообщение не ушло в Telegram семье ' . (int) $sub['id']);
+                    }
+                }
+            }
+            return;
+        }
+
+        // Резерв: нет подписчиков — уходим в групповой канал (как было до перехода на подписки).
         $tg = Config::get('telegram');
         $tgToken = is_array($tg) ? (string) ($tg['bot_token'] ?? '') : '';
         $tgChat  = is_array($tg) ? (string) ($tg['water_alert_chat_id'] ?? '') : '';

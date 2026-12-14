@@ -52,6 +52,12 @@ interface AlertState {
  * когда писать не о чем (обстановка не изменилась, история пуста, сбой источника).
  */
 export async function checkWaterAlert(now: Date = new Date()): Promise<string | null> {
+  // Проверка флага включения алертов — можно выключить через .env
+  if (process.env.SHEBSH_WATER_LEVEL_ALERTS === 'false') {
+    console.log('WaterAlert: алерты отключены через SHEBSH_WATER_LEVEL_ALERTS=false');
+    return null;
+  }
+
   const row = await db.waterLevelHistory.findFirst({ orderBy: { measuredAt: 'desc' } });
   if (!row) return null;
 
@@ -184,13 +190,29 @@ function message(
 }
 
 /**
- * Канал оповещений в Telegram и группа в MAX (адреса — в .env).
- * Отдельный ключ SKAZKRAY_WATER_ALERT_CHAT_ID: про воду пишем в свой канал,
- * а не в общий чат жителей. Не задан — падаем обратно на общий чат.
+ * Рассылка алерта. Приоритет — личные подписчики: жители, включившие
+ * чек-бокс «Получать уведомления» в модалке уровня воды (families.wants_water_alerts):
+ * им шлём личное сообщение в Telegram. Если подписчиков нет — прежний резерв:
+ * групповой канал SKAZKRAY_WATER_ALERT_CHAT_ID (не задан — общий чат жителей).
  */
 async function send(text: string): Promise<void> {
-  // Telegram
   const tgToken = process.env.SKAZKRAY_BOT_TOKEN || '';
+
+  if (tgToken !== '') {
+    const subscribers = await db.family.findMany({
+      where: { status: 'active', wantsWaterAlerts: true, telegramId: { not: null } },
+      select: { telegramId: true },
+    });
+    if (subscribers.length > 0) {
+      for (const sub of subscribers) {
+        if (sub.telegramId === null) continue;
+        await TelegramBot.sendMessage(tgToken, sub.telegramId.toString(), text);
+      }
+      return;
+    }
+  }
+
+  // Telegram (групповой резерв)
   let tgChat = process.env.SKAZKRAY_WATER_ALERT_CHAT_ID || '';
   if (tgChat === '') {
     tgChat = process.env.SKAZKRAY_GROUP_CHAT_ID || '';

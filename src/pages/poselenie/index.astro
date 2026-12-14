@@ -437,6 +437,14 @@ import Base from '../../layouts/Base.astro';
           '</div>' +
           '<p class="water-meta">Уровень ' + esc(d.levelLabel || '') + ' БСВ · ' + esc(d.changeLabel || '') +
             '<br>Прошлый замер был в ' + esc(d.measuredAt || '') + '</p>';
+        // Чек-бокс подписки показываем только авторизованным через Telegram.
+        if (d.canSubscribe === true) {
+          html +=
+            '<div class="water-subscribe"><label class="water-subscribe-label">' +
+              '<input type="checkbox" class="water-subscribe-checkbox" data-role="water-alert-subscribe"' +
+                (d.wantsWaterAlerts ? ' checked' : '') + '>' +
+              'Получать уведомления</label></div>';
+        }
 
         var c = d.chart;
         if (c) {
@@ -497,6 +505,32 @@ import Base from '../../layouts/Base.astro';
       // Клик по тёмному фону мимо карточки — закрывает.
       overlay.addEventListener('click', function (e) { if (e.target === overlay) hide(); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !overlay.hidden) hide(); });
+
+      // Подписка на личные алерты воды: чек-бокс строится в render(), поэтому
+      // слушаем change делегированием на контейнере панели.
+      box.addEventListener('change', function (e) {
+        var cb = e.target.closest('[data-role="water-alert-subscribe"]');
+        if (!cb) return;
+        var t = '';
+        try { t = window.sessionStorage.getItem('skazV2Token') || ''; } catch (err) {}
+        var headers = { 'Content-Type': 'application/json' };
+        if (t) headers.Authorization = 'Bearer ' + t;
+        fetch('/api/water/alerts-toggle', {
+          method: 'POST',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: headers,
+          body: JSON.stringify({ enabled: cb.checked })
+        }).then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          return r.json();
+        }).then(function (data) {
+          cb.checked = !!data.enabled;
+        }).catch(function () {
+          cb.checked = !cb.checked;
+          alert('Не удалось сохранить выбор. Попробуйте позже.');
+        });
+      });
     })();
   </script>
 </Base>
@@ -741,6 +775,26 @@ import Base from '../../layouts/Base.astro';
     font-size: 14px;
     line-height: 1.4;
     color: var(--muted);
+  }
+  /* Чек-бокс «Получать уведомления» — создаётся скриптом через innerHTML. */
+  .water-content :global(.water-subscribe) {
+    margin: 0 0 12px;
+  }
+  .water-content :global(.water-subscribe-label) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .water-content :global(.water-subscribe-checkbox) {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    accent-color: var(--green);
+    cursor: pointer;
   }
   .water-content :global(.water-chart) {
     display: block;

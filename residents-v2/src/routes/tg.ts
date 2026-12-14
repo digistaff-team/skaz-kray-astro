@@ -72,7 +72,7 @@ router.post('/login', async (req: Request, res: Response) => {
       return res.json({ ok: false, reason: 'blocked' });
     }
 
-    const token = signToken({ familyId: family.id, email: family.email, role: family.role });
+    const token = signToken({ familyId: family.id, email: family.email, role: family.role, viaTelegram: true });
     res.cookie('token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',

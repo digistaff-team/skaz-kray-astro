@@ -1,4 +1,5 @@
 <?php
+use SkazResidents\Auth;
 use SkazResidents\View;
 /**
  * Содержимое модального окна «Уровень воды в Шебше». Отдаётся отдельным
@@ -6,6 +7,13 @@ use SkazResidents\View;
  * открытии. Главная цифра — запас до нижней кромки моста.
  * @var array $water данные из SkazResidents\Service\WaterLevel::panel()
  */
+?>
+<?php
+$familyId = Auth::id();
+$wantsAlerts = false;
+if ($familyId !== null) {
+    $wantsAlerts = (new \SkazResidents\Repository\FamilyRepository())->wantsWaterAlerts($familyId);
+}
 ?>
 <?php if ($water['level'] === null): ?>
     <p class="water-empty">Замер пока не получен: гидропост не ответил. Попробуйте позже.</p>
@@ -18,6 +26,18 @@ use SkazResidents\View;
         Уровень <?= View::e($water['levelLabel']) ?> БСВ · <?= View::e($water['changeLabel']) ?><br>
         Прошлый замер был в <?= View::e($water['measuredAt']) ?>
     </p>
+
+    <!-- Чек-бокс «Получать уведомления»: включает личные алерты воды этой семье. -->
+    <div class="water-subscribe">
+        <?= \SkazResidents\Csrf::field() ?>
+        <label class="water-subscribe-label">
+            <input type="checkbox"
+                   class="water-subscribe-checkbox"
+                   <?= $wantsAlerts ? 'checked' : '' ?>
+                   data-role="water-alert-subscribe">
+            Получать уведомления
+        </label>
+    </div>
 
     <?php if ($water['chart']): $c = $water['chart']; ?>
         <svg class="water-chart" viewBox="0 0 <?= (int) $c['w'] ?> <?= (int) $c['h'] ?>" role="img"

@@ -51,6 +51,10 @@ export interface WaterPanel {
   changeLabel?: string;
   measuredAt?: string;
   chart: ChartGeometry | null;
+  /** Подписка текущего жителя на личные алерты воды (чек-бокс в модалке). */
+  wantsWaterAlerts?: boolean;
+  /** Показывать чек-бокс только если вошёл через Telegram. */
+  canSubscribe?: boolean;
 }
 
 export interface ChartPoint {

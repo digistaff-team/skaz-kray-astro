@@ -8,6 +8,7 @@ CREATE TABLE families (
     name TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',
     role TEXT NOT NULL DEFAULT 'resident',
+    wants_water_alerts INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     approved_at TEXT
 );

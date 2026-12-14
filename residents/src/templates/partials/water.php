@@ -37,5 +37,24 @@
   // Клик по тёмному фону мимо карточки — закрывает.
   overlay.addEventListener('click', function (e) { if (e.target === overlay) hide(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !overlay.hidden) hide(); });
+
+  // Переключение подписки на алерты воды (чек-бокс подгружается вместе с панелью).
+  box.addEventListener('change', function (e) {
+    var cb = e.target.closest('[data-role="water-alert-subscribe"]');
+    if (!cb) return;
+    var checked = cb.checked ? 1 : 0;
+    var csrfInput = box.querySelector('input[name="_csrf"]');
+    var token = csrfInput ? csrfInput.value : '';
+    fetch('/poselenie/uroven-vody/toggle-alerts', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: 'enabled=' + checked + '&_csrf=' + encodeURIComponent(token)
+    }).then(function (r) {
+      if (!r.ok) { cb.checked = !checked; alert('Не удалось сохранить выбор.'); }
+    }).catch(function () {
+      cb.checked = !checked;
+    });
+  });
 })();
 </script>

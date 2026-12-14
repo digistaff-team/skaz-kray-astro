@@ -167,7 +167,7 @@ final class FamilyRepository
 
     /**
      * Активные семьи с привязанным Telegram — адресаты массовой рассылки
-     * (BroadcastController). Только нужные для отправки поля.
+     * (BroadcastController). Только нужные для отправки полей.
      *
      * @return array<int,array<string,mixed>>
      */
@@ -176,6 +176,39 @@ final class FamilyRepository
         return $this->db->query(
             "SELECT id, name, telegram_id FROM families
              WHERE status = 'active' AND telegram_id IS NOT NULL
+             ORDER BY name"
+        )->fetchAll();
+    }
+
+    /**
+     * Подписан на личные алерты уровня воды (чек-бокс в модалке Шебша).
+     * Default 0 — не подписан; включается через WaterLevelController::toggleAlerts.
+     */
+    public function wantsWaterAlerts(int $familyId): bool
+    {
+        $st = $this->db->prepare('SELECT wants_water_alerts FROM families WHERE id = ?');
+        $st->execute([$familyId]);
+        $v = $st->fetchColumn();
+        return (bool) $v;
+    }
+
+    /** Переключить подписку семьи на личные алерты воды. */
+    public function setWaterAlerts(int $familyId, bool $on): void
+    {
+        $st = $this->db->prepare('UPDATE families SET wants_water_alerts = ? WHERE id = ?');
+        $st->execute([$on ? 1 : 0, $familyId]);
+    }
+
+    /**
+     * Семьи, подписанные на личные алерты воды (активные, с telegram_id).
+     * Адресаты индивидуального параграфа WaterAlert::send().
+     * @return array<int,array<string,mixed>>
+     */
+    public function listWaterSubscribers(): array
+    {
+        return $this->db->query(
+            "SELECT id, name, telegram_id FROM families
+             WHERE status = 'active' AND wants_water_alerts = 1 AND telegram_id IS NOT NULL
              ORDER BY name"
         )->fetchAll();
     }

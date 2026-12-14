@@ -53,3 +53,4 @@ vk-oauth-token-drop.sql
 council-agenda-fixed.sql
 telegram-messages-wide-context.sql
 bot-outbox.sql
+families-water-alerts-migration.sql

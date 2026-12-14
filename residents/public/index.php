@@ -263,6 +263,7 @@ $router->get('/poselenie/offline', [$app, 'offline']);
 // Панель «Уровень воды в Шебше» — фрагмент для модалки на главной приложения.
 $waterLevel = new WaterLevelController();
 $router->get('/poselenie/uroven-vody', [$waterLevel, 'panel']);
+$router->post('/poselenie/uroven-vody/toggle-alerts', [$waterLevel, 'toggleAlerts']);
 
 $pwa = new PwaController();
 $router->get('/poselenie/manifest.webmanifest', [$pwa, 'manifest']);

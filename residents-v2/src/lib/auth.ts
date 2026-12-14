@@ -4,6 +4,8 @@ export interface AuthPayload {
   familyId: number;
   email: string;
   role: string;
+  /** Признаком входа через Telegram Mini App (для условной отрисовки UI). */
+  viaTelegram?: boolean;
 }
 
 /**

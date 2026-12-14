@@ -32,6 +32,9 @@ model Family {
   name              String   @db.VarChar(160)
   status            String   @default("pending") @db.VarChar(16)
   role              String   @default("resident") @db.VarChar(16)
+  // Личная подписка на алерты уровня воды Шебш: чек-бокс «Получать уведомления»
+  // в модалке воды приложения жителей. По умолчанию выключена (opt-in).
+  wantsWaterAlerts  Boolean  @default(false) @map("wants_water_alerts")
   createdAt         DateTime @default(now()) @map("created_at")
   approvedAt        DateTime? @map("approved_at")
 

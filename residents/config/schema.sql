@@ -8,6 +8,7 @@ CREATE TABLE families (
     name          VARCHAR(160) NOT NULL,
     status        VARCHAR(16)  NOT NULL DEFAULT 'pending',   -- pending|active|blocked
     role          VARCHAR(16)  NOT NULL DEFAULT 'resident',  -- resident|editor
+    wants_water_alerts TINYINT(1) NOT NULL DEFAULT 0,          -- личная подписка на алерты Шебш (0 = выкл по умолчанию)
     created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     approved_at   DATETIME     NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

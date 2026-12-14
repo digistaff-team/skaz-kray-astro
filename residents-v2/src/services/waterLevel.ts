@@ -18,11 +18,11 @@ export const GAUGE_ZERO_BSV = 38.158;
 /** Нижняя кромка моста — «НЯ затопления», м БСВ. */
 export const BRIDGE_BSV = 35.16;
 /** Опасная отметка — «ОЯ затопления», м БСВ. */
-export const HIGH_FLOOD_BSV = 36.16;
+export const HIGH_FLOOD_BSV = 36.70;
 
 /** Отметки в той же шкале, что level_cm (см от нуля гидропоста). */
 export const BRIDGE_CM = -300;      // (35.160 - 38.158) * 100
-export const HIGH_FLOOD_CM = -200;  // (36.160 - 38.158) * 100
+export const HIGH_FLOOD_CM = -146;  // (36.700 - 38.158) * 100
 
 /**
  * Пороги запаса до кромки моста, см: ближе CALM — предупреждаем, ближе WATCH —

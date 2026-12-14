@@ -16,7 +16,7 @@ import { db } from './db';
 import { TelegramBot } from './telegramBot';
 import { sendMaxMessage } from './max';
 import { applyDutyRotation } from './councilDuty';
-import { councilAppLink } from './councilLinks';
+import { councilAppBase, councilAppLink } from './councilLinks';
 import { BotOutboxRepository } from './botOutbox';
 
 /** Текст уведомления — порт $makeText из council-meeting-notify.php. */
@@ -135,12 +135,12 @@ export async function runMeetingNotify(
 
   const recipients = await notifyRecipients();
   const textMax = meetingNotifyText(
-    meeting.meetingDate, meeting.place, meeting.dutyChair, meeting.dutySecretary, councilAppLink('max', '/sovet/povestka'),
+    meeting.meetingDate, meeting.place, meeting.dutyChair, meeting.dutySecretary, councilAppBase('max'),
   );
   // В Telegram «Повестка встречи в приложении» — гиперссылка (parse_mode: HTML);
   // MAX разметку не поддерживает — там обычный текст со ссылкой отдельной строкой.
   const textTg = meetingNotifyTextHtml(
-    meeting.meetingDate, meeting.place, meeting.dutyChair, meeting.dutySecretary, councilAppLink('tg', '/sovet/povestka'),
+    meeting.meetingDate, meeting.place, meeting.dutyChair, meeting.dutySecretary, councilAppBase('tg'),
   );
 
   if (opts.dryRun) {

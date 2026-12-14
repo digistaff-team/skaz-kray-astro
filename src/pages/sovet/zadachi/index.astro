@@ -284,10 +284,11 @@ import Shell from '../../../components/sovet/Shell.astro';
     </details>`;
   }
 
-  /** Карточка архива — порт .sovet-arch из tasks.php. Просмотр + «Вернуть в работу» (удаления нет). */
+  /** Карточка архива — порт .sovet-arch из tasks.php. Просмотр + «Вернуть в работу» (удаления нет).
+   *  Дата выполнения — в формате dd.mm.yyyy (как срок задачи), а не «14 ноября 2026». */
   function archHtml(t: any): string {
     const spent = Number(t.spent) || 0;
-    const doneDate = t.completedAt ? ruDate(String(t.completedAt).slice(0, 10)) : '';
+    const doneDate = t.completedAt ? fmtRuDate(String(t.completedAt).slice(0, 10)) : '';
     return `<div class="res-card sovet-arch sovet-arch--readonly" id="task-${t.id}">
       <span class="sovet-arch-title">${esc(t.title)}</span>
       <span class="res-meta">${t.assignee ? esc(t.assignee) : '—'}${spent > 0 ? ' · ' + money(spent) + ' ₽' : ''}${doneDate ? ' · выполнена ' + doneDate : ''}</span>

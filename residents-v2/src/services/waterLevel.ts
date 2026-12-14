@@ -26,10 +26,17 @@ export const HIGH_FLOOD_CM = -146;  // (36.700 - 38.158) * 100
 
 /**
  * Пороги запаса до кромки моста, см: ближе CALM — предупреждаем, ближе WATCH —
- * тревога. Заданы по опыту жителей: предупреждать за 3 м, тревога за 1 м.
+ * тревога. Заданы по опыту жителей: предупреждать за 3 м, тревога за 0,5 м.
  */
 const CALM_GAP_CM = 300;
-const WATCH_GAP_CM = 100;
+const WATCH_GAP_CM = 50;
+
+/**
+ * Абсолютно безопасный запас до кромки моста, см: ниже (дальше) этого уровня
+ * оповещения считаются закрытыми (после «Вода прибывает» молчим до возврата в
+ * эту зону, как в предложении пользователя: Х−10 м).
+ */
+export const SAFE_GAP_CM = 1000;
 
 /** Замер старше этого — при открытии панели спрашиваем источник заново, мин. */
 const STALE_MINUTES = 90;
@@ -37,7 +44,7 @@ const STALE_MINUTES = 90;
 /** Глубина диаграммы, дней. */
 const CHART_DAYS = 30;
 
-export type WaterStatus = 'calm' | 'watch' | 'alert';
+export type WaterStatus = 'calm' | 'watch' | 'alert' | 'bridge_free';
 
 export interface WaterPanel {
   level: number | null;
@@ -53,7 +60,7 @@ export interface WaterPanel {
   chart: ChartGeometry | null;
   /** Подписка текущего жителя на личные алерты воды (чек-бокс в модалке). */
   wantsWaterAlerts?: boolean;
-  /** Показывать чек-бокс только если вошёл через Telegram. */
+  /** Показывать чек-бокс только если у семьи есть Telegram-ID (ей дойдёт личка). */
   canSubscribe?: boolean;
 }
 
@@ -93,7 +100,7 @@ export function roadGapCm(levelCm: number): number {
   return HIGH_FLOOD_CM - levelCm;
 }
 
-/** 'calm' | 'watch' | 'alert' по запасу до моста; alert — только при затоплении полотна дороги. */
+/** 'calm' | 'watch' | 'alert' по запасу до моста; alert — при затоплении дороги или запасе ≤ 50 см. */
 export function statusFor(gapCm: number, roadGapCm?: number): WaterStatus {
   // Если известен запас до полотна дороги и он ≤ 0 — это «Мост под водой» (alert).
   if (roadGapCm !== undefined && roadGapCm <= 0) { return 'alert'; }

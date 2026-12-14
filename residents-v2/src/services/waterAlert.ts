@@ -9,6 +9,7 @@ import {
   formatMeters,
   toBsv,
   changeLabel,
+  SAFE_GAP_CM,
   type WaterStatus,
 } from './waterLevel';
 
@@ -64,7 +65,6 @@ export async function checkWaterAlert(now: Date = new Date()): Promise<string | 
   const level = Number(row.levelCm);
   const gap = bridgeGapCm(level);
   const roadGap = roadGapCm(level);
-  const status = statusFor(gap, roadGap);
 
   const stateRow = await db.waterAlertState.findFirst({ where: { id: 1 } });
   const prev: AlertState | null = stateRow
@@ -74,6 +74,26 @@ export async function checkWaterAlert(now: Date = new Date()): Promise<string | 
         notifiedAt: stateRow.notifiedAt,
       }
     : null;
+
+  // Базовая классификация по порогам (порог alert — 50 см, см. waterLevel.ts).
+  let status = statusFor(gap, roadGap);
+
+  // «Мост свободен» (bridge_free): вода опустилась ниже критического порога
+  // (запас > 50 см) после затопления/тревоги; держим этот статус, пока вода не
+  // вернётся в спокойную зону (gap ≥ 300 см) или не поднимется снова.
+  const wasDanger = prev !== null && (prev.status === 'alert' || prev.status === 'bridge_free');
+  const inCalmZone = gap >= 300;
+  if (wasDanger && !inCalmZone && status !== 'alert') {
+    status = 'bridge_free';
+  } else if (status === 'bridge_free' && inCalmZone) {
+    status = 'calm';
+  }
+
+  // Абсолютная безопасность: запас ≥ SAFE_GAP_CM (10 м) сбрасывает цепочку —
+  // дальше только calm, и следующее «вода прибывает» сработает заново.
+  if (gap >= SAFE_GAP_CM) {
+    status = 'calm';
+  }
 
   const jumped = prev !== null && Math.abs(level - prev.levelCm) > JUMP_GUARD_CM;
   if (jumped) {
@@ -127,7 +147,7 @@ async function rememberState(status: WaterStatus, levelCm: number, notifiedAt?: 
 /** Обстановка стала спокойнее, чем была. */
 function isImproving(status: WaterStatus, prev: AlertState | null): boolean {
   if (prev === null) return false;
-  const rank: Record<WaterStatus, number> = { calm: 0, watch: 1, alert: 2 };
+  const rank: Record<WaterStatus, number> = { calm: 0, watch: 1, bridge_free: 1, alert: 2 };
   return rank[status] < rank[prev.status];
 }
 
@@ -184,6 +204,8 @@ function message(
       return improving
         ? `🌊 Вода уходит: до нижней кромки ${gapText}. ${tail}`
         : `⚠️ Шебш поднимается: до нижней кромки моста ${gapText}. ${tail}`;
+    case 'bridge_free':
+      return `✅ Мост свободен: до нижней кромки ${gapText}. ${tail}`;
     default:
       return `✅ Вода спала: до нижней кромки моста ${gapText}. ${tail}`;
   }

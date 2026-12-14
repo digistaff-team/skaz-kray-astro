@@ -225,4 +225,72 @@ final class WaterAlertTest extends TestCase
         $this->assertNull($this->alert()->check('2026-09-18 10:05:00'));
         $this->assertSame([], $this->sent);
     }
+
+    public function test_bridge_free_when_water_drops_below_alarm_threshold(): void
+    {
+        // Тревога → вода ушла ниже критического порога (50 см), но ещё в зоне
+        // «внимания» (< 3 м): сообщаем «Мост свободен», а не «Вода спала».
+        $this->measure('2026-09-18 10:00:00', 40.0);
+        $this->alert()->check('2026-09-18 10:05:00');
+
+        $this->measure('2026-09-18 11:00:00', 120.0, -80.0);
+        $text = $this->alert()->check('2026-09-18 11:05:00');
+
+        $this->assertNotNull($text);
+        $this->assertStringContainsString('Мост свободен', $text);
+        $this->assertSame('bridge_free', $this->state->state()['status']);
+    }
+
+    public function test_bridge_free_holds_until_calm_zone(): void
+    {
+        // bridge_free держим, пока вода не вернётся в спокойную зону (gap ≥ 3 м).
+        $this->measure('2026-09-18 10:00:00', 40.0);
+        $this->alert()->check('2026-09-18 10:05:00');
+
+        $this->measure('2026-09-18 11:00:00', 120.0, -80.0);
+        $this->alert()->check('2026-09-18 11:05:00');
+        $this->assertSame('bridge_free', $this->state->state()['status']);
+
+        // gap = 200 см — ещё не спокойная зона, статус держим, молчим.
+        $this->measure('2026-09-18 12:00:00', 200.0, 80.0);
+        $this->assertNull($this->alert()->check('2026-09-18 12:05:00'));
+        $this->assertSame('bridge_free', $this->state->state()['status']);
+
+        // Вода вернулась в спокойную зону — отбой «Вода спала».
+        $this->measure('2026-09-18 14:00:00', 450.0, 250.0);
+        $text = $this->alert()->check('2026-09-18 14:05:00');
+
+        $this->assertStringContainsString('Вода спала', $text);
+        $this->assertSame('calm', $this->state->state()['status']);
+    }
+
+    public function test_safe_zone_resets_alert_chain(): void
+    {
+        // Запас ≥ 10 м — абсолютная безопасность: цепочка сбрасывается,
+        // следующий подъём снова даёт полный сценарий (watch → alert → отбой).
+        $this->measure('2026-09-18 10:00:00', 40.0);
+        $this->alert()->check('2026-09-18 10:05:00');
+
+        $this->measure('2026-09-18 11:00:00', 1000.0, -960.0);
+        $this->assertNull($this->alert()->check('2026-09-18 11:05:00'), 'безопасная зона — молчим');
+        $this->assertSame('calm', $this->state->state()['status']);
+
+        // Следующий подъём — как с чистого листа: сначала «внимание».
+        $this->measure('2026-09-18 12:00:00', 200.0, -800.0);
+        $text = $this->alert()->check('2026-09-18 12:05:00');
+
+        $this->assertStringContainsString('Шебш поднимается', $text);
+        $this->assertSame('watch', $this->state->state()['status']);
+    }
+
+    public function test_safe_zone_gap_below_alarm_threshold_still_alerts(): void
+    {
+        // Первый прогон из тревожной воды: состояние null, gap < 50 см — пишем сразу.
+        $this->measure('2026-09-18 10:00:00', 40.0);
+        $text = $this->alert()->check('2026-09-18 10:05:00');
+
+        $this->assertNotNull($text);
+        $this->assertStringContainsString('Вода у моста', $text);
+        $this->assertSame('alert', $this->state->state()['status']);
+    }
 }

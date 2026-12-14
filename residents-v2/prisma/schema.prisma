@@ -715,7 +715,7 @@ model WaterLevelHistory {
 // Состояние оповещения: calm | watch | alert (одна строка, id=1).
 model WaterAlertState {
   id         Int       @id
-  status     String    @db.VarChar(8)
+  status     String    @db.VarChar(16)
   levelCm    Decimal   @map("level_cm") @db.Decimal(8, 2)
   notifiedAt DateTime? @map("notified_at")
 

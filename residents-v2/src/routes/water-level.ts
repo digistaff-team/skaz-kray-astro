@@ -18,14 +18,15 @@ router.get('/', requireAuth, async (req: AuthRequest, res) => {
   try {
     const data: WaterPanel = await panel(new Date());
     // Флаг подписки текущего жителя — по умолчанию false (opt-in).
-    // Чек-бокс показываем только тем, кто вошёл через Telegram (viaTelegram в payload).
+    // Чек-бокс показываем только тем, у кого есть Telegram-ID: личное сообщение
+    // уходит в Telegram, семье без telegramId дойти не может.
     if (req.user) {
       const fam = await db.family.findUnique({
         where: { id: req.user.familyId },
-        select: { wantsWaterAlerts: true },
+        select: { wantsWaterAlerts: true, telegramId: true },
       });
       data.wantsWaterAlerts = fam?.wantsWaterAlerts ?? false;
-      data.canSubscribe = req.user.viaTelegram === true;
+      data.canSubscribe = fam?.telegramId != null;
     }
     // Сбой алерта не должен ломать панель.
     checkWaterAlert(new Date()).catch((err) => {

@@ -59,6 +59,22 @@ final class WaterAlert
         $status = $this->water->status($gap, $roadGap);
         $prev   = $this->state->state();
 
+        // «Мост свободен» (bridge_free): вода опустилась ниже критического порога
+        // после затопления/тревоги; держим статус до возврата в спокойную зону
+        // (gap ≥ 300 см) или нового подъёма.
+        $wasDanger = $prev !== null && in_array((string) $prev['status'], ['alert', 'bridge_free'], true);
+        $inCalmZone = $gap >= 300;
+        if ($wasDanger && !$inCalmZone && $status !== 'alert') {
+            $status = 'bridge_free';
+        } elseif ($status === 'bridge_free' && $inCalmZone) {
+            $status = 'calm';
+        }
+
+        // Абсолютная безопасность: запас ≥ SAFE_GAP_CM (10 м) сбрасывает цепочку.
+        if ($gap >= WaterLevel::SAFE_GAP_CM) {
+            $status = 'calm';
+        }
+
         $jumped = $prev !== null && abs($level - (float) $prev['level_cm']) > self::JUMP_GUARD_CM;
         if ($jumped) {
             error_log(sprintf(
@@ -89,7 +105,7 @@ final class WaterAlert
     private function isImproving(string $status, ?array $prev): bool
     {
         if ($prev === null) { return false; }
-        $rank = ['calm' => 0, 'watch' => 1, 'alert' => 2];
+        $rank = ['calm' => 0, 'watch' => 1, 'bridge_free' => 1, 'alert' => 2];
         return ($rank[$status] ?? 0) < ($rank[(string) $prev['status']] ?? 0);
     }
 
@@ -139,6 +155,7 @@ final class WaterAlert
             'watch' => $improving
                 ? "\u{1F30A} Вода уходит: до нижней кромки {$gapText}. {$tail}"
                 : "\u{26A0}\u{FE0F} Шебш поднимается: до нижней кромки моста {$gapText}. {$tail}",
+            'bridge_free' => "\u{2705} Мост свободен: до нижней кромки {$gapText}. {$tail}",
             default => "\u{2705} Вода спала: до нижней кромки моста {$gapText}. {$tail}",
         };
     }

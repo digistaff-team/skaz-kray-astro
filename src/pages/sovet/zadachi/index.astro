@@ -287,9 +287,10 @@ import Shell from '../../../components/sovet/Shell.astro';
   /** Карточка архива — порт .sovet-arch из tasks.php. Просмотр + «Вернуть в работу» (удаления нет). */
   function archHtml(t: any): string {
     const spent = Number(t.spent) || 0;
+    const doneDate = t.completedAt ? ruDate(String(t.completedAt).slice(0, 10)) : '';
     return `<div class="res-card sovet-arch sovet-arch--readonly" id="task-${t.id}">
       <span class="sovet-arch-title">${esc(t.title)}</span>
-      <span class="res-meta">${t.assignee ? esc(t.assignee) : '—'}${spent > 0 ? ' · ' + money(spent) + ' ₽' : ''}</span>
+      <span class="res-meta">${t.assignee ? esc(t.assignee) : '—'}${spent > 0 ? ' · ' + money(spent) + ' ₽' : ''}${doneDate ? ' · выполнена ' + doneDate : ''}</span>
       <span class="sovet-arch-actions">
         <button class="sovet-arch-ico" type="button" data-reopen="${t.id}" title="Вернуть в работу" aria-label="Вернуть в работу"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-2"/></svg></button>
       </span>

@@ -119,7 +119,7 @@ import Base from '../../../layouts/Base.astro';
           return;
         }
 
-        fetch('/api/council/tg/claim', {
+        fetch('https://residents-v2.vercel.app/api/council/tg/claim', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -131,6 +131,7 @@ import Base from '../../../layouts/Base.astro';
           .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
           .then(function (res) {
             if (res.ok) {
+              if (res.token) { try { localStorage.setItem('sovetToken', res.token); } catch (e) {} }
               window.location.replace('/sovet/');
               return;
             }

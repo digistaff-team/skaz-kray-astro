@@ -31,9 +31,9 @@ import Shell from '../../../components/sovet/Shell.astro';
         e.preventDefault();
         var btn = form.querySelector('button[type="submit"]');
         btn.disabled = true;
-        fetch('/api/council/forgot', {
+        fetch('https://residents-v2.vercel.app/api/council/forgot', {
           method: 'POST',
-          credentials: 'include',
+          credentials: 'omit',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: document.getElementById('email').value.trim() })
         })

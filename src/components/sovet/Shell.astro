@@ -65,7 +65,11 @@ const { path, auth = true } = Astro.props;
     var GUEST = document.querySelectorAll('#sovetNav a').length > 0;
     if (GUEST) return; // экран входа — меню уже на месте
 
-    fetch('/api/council/me', { credentials: 'include', cache: 'no-store' })
+    var tok = '';
+    try { tok = localStorage.getItem('sovetToken') || ''; } catch (e) {}
+    var hdrs = {};
+    if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
+    fetch('https://residents-v2.vercel.app/api/council/me', { headers: hdrs, credentials: 'omit', cache: 'no-store' })
       .then(function (r) {
         if (r.status === 401) {
           // requireLogin(): нет cookie council_token → экран входа.
@@ -88,11 +92,11 @@ const { path, auth = true } = Astro.props;
         if (out) {
           out.addEventListener('click', function (e) {
             e.preventDefault();
-            // Выход: гасим cookie на сервере и уходим на вход (легаси
-            // CouncilAuth::logout → Clear-Site-Data: "cache" → /sovet/vhod).
-            fetch('/api/council/logout', { method: 'POST', credentials: 'include' })
+            // Выход: гасим cookie на сервере, чистим localStorage токен и уходим на вход.
+            fetch('https://residents-v2.vercel.app/api/council/logout', { method: 'POST', headers: hdrs, credentials: 'omit' })
               .catch(function () {})
               .then(function () {
+                try { localStorage.removeItem('sovetToken'); } catch (e) {}
                 try { window.caches && caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); }); } catch (e) {}
                 window.location.replace('/sovet/vhod/');
               });

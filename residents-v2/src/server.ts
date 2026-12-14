@@ -46,7 +46,24 @@ app.use(helmet({
     },
   },
 }));
-app.use(cors({ origin: process.env.BASE_URL }));
+// CORS: статика skaz-kray.ru ходит в API напрямую (мимо прокси с 308 apex → www,
+// который терял Authorization). Разрешаем apex, www, BASE_URL и локальный dev.
+const CORS_ORIGINS = [
+  process.env.BASE_URL,
+  'https://skaz-kray.ru',
+  'https://www.skaz-kray.ru',
+  'http://localhost:4321',
+  'http://127.0.0.1:4321',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+].filter((v): v is string => Boolean(v));
+app.use(cors({
+  credentials: true,
+  origin: (origin, cb) => {
+    if (!origin || CORS_ORIGINS.includes(origin)) return cb(null, true);
+    return cb(null, false);
+  },
+}));
 app.use(express.json({ limit: '200mb' }));
 app.use(express.urlencoded({ extended: true, limit: '200mb' }));
 app.use(cookieParser());

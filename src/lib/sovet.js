@@ -14,23 +14,70 @@ export function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ESC_MAP[c]);
 }
 
+const STORAGE_KEY = 'sovetToken';
+
+/**
+ * Базовый URL API жителей/совета. Ходим напрямую на residents-v2.vercel.app,
+ * а не через прокси skaz-kray.ru/api/*: Vercel на apex-домене даёт 308 на
+ * www.skaz-kray.ru, браузер при этом теряет Authorization (и куки), и API
+ * отвечает 401 — повестка по диплинку из Telegram не открывалась.
+ * CORS на residents-v2 разрешает skaz-kray.ru, www и localhost (см. server.ts).
+ */
+export const API_BASE = 'https://residents-v2.vercel.app';
+
+/** Относительный /api/... → абсолютный URL прямого API; абсолютный не трогаем. */
+export function apiUrl(url) {
+  if (/^https?:\/\//i.test(url)) return url;
+  return API_BASE + url;
+}
+
+/** Сохранить токен совета (login, TG, claim). */
+export function setToken(token) {
+  try { localStorage.setItem(STORAGE_KEY, token); } catch (e) {}
+}
+
+/** Удалить токен совета (logout). */
+export function clearToken() {
+  try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+}
+
+/** Получить токен совета из localStorage. */
+export function getToken() {
+  try { return localStorage.getItem(STORAGE_KEY) || ''; } catch (e) { return ''; }
+}
+
 /** Одноразовое сообщение на следующей странице — аналог Flash-сессии. */
 export function flash(type, msg) {
   try { sessionStorage.setItem('sovetFlash', JSON.stringify({ type: type, msg: msg })); } catch (e) {}
 }
 
 /**
- * fetch-обёртка API совета. Cookie council_token уходит сам (credentials),
+ * fetch-обёртка API совета.
+ *
+ * Идём напрямую на residents-v2.vercel.app (см. API_BASE): через прокси
+ * skaz-kray.ru запрос сначала уходит в 308-редирект apex → www и теряет
+ * и куки, и Authorization. Токен — JWT из localStorage (login/TG возвращают
+ * его в JSON, сервер дополнительно ставит httpOnly-куку для прямых вызовов),
+ * шлётся заголовком Authorization: Bearer, который принимает requireCouncil.
  * 401 — сессии нет, как requireLogin() в легаси: на экран входа.
  */
 export function api(url, opts) {
   opts = opts || {};
-  opts.credentials = 'include';
   opts.cache = 'no-store';
-  if (opts.body !== undefined && !(opts.body instanceof FormData)) {
-    opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers);
+  var token = getToken();
+  opts.headers = Object.assign({}, opts.headers || {});
+  if (token) {
+    opts.headers['Authorization'] = 'Bearer ' + token;
+  } else {
+    delete opts.headers['Authorization'];
   }
-  return fetch(url, opts).then(function (r) {
+  // credentials 'omit' — явно не шлём свои куки на прокси (они там и так
+  // не дойдут); Bearer-токен идёт в заголовке.
+  opts.credentials = 'omit';
+  if (opts.body !== undefined && !(opts.body instanceof FormData)) {
+    opts.headers['Content-Type'] = 'application/json';
+  }
+  return fetch(apiUrl(url), opts).then(function (r) {
     if (r.status === 401) {
       window.location.replace('/sovet/vhod/');
       return Promise.reject({ auth: true });

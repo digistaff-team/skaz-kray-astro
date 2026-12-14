@@ -85,8 +85,8 @@ router.post('/tg/login', async (req: AuthRequest, res) => {
     if (!member) return res.json({ ok: false, reason: 'need_surname' });
     if (member.status !== 'active') return res.json({ ok: false, reason: 'blocked' });
 
-    startCouncilSession(res, member);
-    res.json({ ok: true, redirect: decodeCouncilStart(req.body?.startapp) });
+    const jwt = startCouncilSession(res, member);
+    res.json({ ok: true, redirect: decodeCouncilStart(req.body?.startapp), token: jwt });
   } catch (err) {
     console.error('Council TG login error:', err);
     httpError(res, 500, 'Ошибка');
@@ -157,8 +157,8 @@ router.post('/tg/claim', async (req: AuthRequest, res) => {
 
     const fresh = await db.councilMember.findUnique({ where: { id: target!.id } });
     if (!fresh) return httpError(res, 500, 'Ошибка');
-    startCouncilSession(res, fresh);
-    res.json({ ok: true, redirect: '/sovet' });
+    const jwt = startCouncilSession(res, fresh);
+    res.json({ ok: true, redirect: '/sovet', token: jwt });
   } catch (err) {
     console.error('Council TG claim error:', err);
     httpError(res, 500, 'Ошибка');

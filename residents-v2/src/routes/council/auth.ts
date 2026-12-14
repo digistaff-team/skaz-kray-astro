@@ -47,26 +47,31 @@ async function recordLoginFailure(scope: string, email: string, ip: string): Pro
 }
 
 /**
- * Сессия совета. path:'/' обязателен: без него cookie наследует путь запроса
+ * Сессия совета: ставит httpOnly-куку council_token и возвращает JWT
+ * (неhttpOnly), чтобы клиент через JS мог читать токен для Bearer-заголовка
+ * при прокси /api/* на residents-v2.vercel.app (куки через прокси не ходят).
+ * path:'/' обязателен: без него cookie наследует путь запроса
  * (/api/council/login) и не уходит на остальные эндпоинты раздела.
  */
 export function startCouncilSession(
   res: Response,
   member: { id: number; email: string; role: string },
-): void {
+): string {
   const token: CouncilPayload = {
     kind: 'council',
     memberId: member.id,
     email: member.email,
     role: member.role,
   };
-  res.cookie('council_token', signToken(token), {
+  const jwt = signToken(token);
+  res.cookie('council_token', jwt, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/',
   });
+  return jwt;
 }
 
 // POST /api/council/login — вход члена совета (легаси POST /sovet/login).
@@ -93,8 +98,8 @@ router.post('/login', async (req: AuthRequest, res) => {
       return httpError(res, 403, 'Доступ заблокирован. Обратитесь к администратору совета.');
     }
 
-    startCouncilSession(res, member);
-    res.json({ ok: true, redirect: '/sovet/' });
+    const jwt = startCouncilSession(res, member);
+    res.json({ ok: true, redirect: '/sovet/', token: jwt });
   } catch (err) {
     console.error('Council login error:', err);
     httpError(res, 500, 'Ошибка входа');

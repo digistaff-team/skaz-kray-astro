@@ -29,7 +29,7 @@ import Shell from '../../../components/sovet/Shell.astro';
       var view = document.getElementById('resetView');
       var error = document.getElementById('resetError');
 
-      fetch('/api/council/reset?token=' + encodeURIComponent(token), { cache: 'no-store' })
+      fetch('https://residents-v2.vercel.app/api/council/reset?token=' + encodeURIComponent(token), { cache: 'no-store', credentials: 'omit' })
         .then(function (r) { return r.json().catch(function () { return { valid: false }; }); })
         .then(function (d) {
           if (d.valid) {
@@ -45,9 +45,9 @@ import Shell from '../../../components/sovet/Shell.astro';
         e.preventDefault();
         var btn = e.target.querySelector('button[type="submit"]');
         btn.disabled = true;
-        fetch('/api/council/reset', {
+        fetch('https://residents-v2.vercel.app/api/council/reset', {
           method: 'POST',
-          credentials: 'include',
+          credentials: 'omit',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: token, password: document.getElementById('password').value })
         })

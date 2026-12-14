@@ -132,13 +132,17 @@ import Base from '../../../layouts/Base.astro';
           try { wa.expand(); } catch (e) {}
         }
 
-        fetch('/api/council/tg/login', {
+        fetch('https://residents-v2.vercel.app/api/council/tg/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: 'initData=' + encodeURIComponent(initData) + '&startapp=' + encodeURIComponent(sp)
         }).then(function (r) { return r.json().catch(function () { return { ok: false, reason: 'error' }; }); })
           .then(function (data) {
-            if (data.ok && data.redirect) { window.location.replace(data.redirect); return; }
+            if (data.ok && data.redirect) {
+              if (data.token) { try { localStorage.setItem('sovetToken', data.token); } catch (e) {} }
+              window.location.replace(data.redirect);
+              return;
+            }
             if (data.reason === 'need_surname') { window.location.replace('/sovet/tg/familiya/'); return; }
             if (data.reason === 'blocked') { show('Ваш доступ заблокирован. Обратитесь к администратору совета.'); return; }
             show('Не удалось войти. Проверьте, что вы открыли раздел через бота @SkazKray_bot.');

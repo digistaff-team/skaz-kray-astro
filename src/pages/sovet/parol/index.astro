@@ -26,10 +26,14 @@ import Shell from '../../../components/sovet/Shell.astro';
         e.preventDefault();
         var btn = e.target.querySelector('button[type="submit"]');
         btn.disabled = true;
-        fetch('/api/council/password', {
+        var tok = '';
+        try { tok = localStorage.getItem('sovetToken') || ''; } catch (e) {}
+        var hdrs = { 'Content-Type': 'application/json' };
+        if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
+        fetch('https://residents-v2.vercel.app/api/council/password', {
           method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'omit',
+          headers: hdrs,
           body: JSON.stringify({
             current: document.getElementById('current').value,
             password: document.getElementById('password').value

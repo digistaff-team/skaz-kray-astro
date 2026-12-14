@@ -25,11 +25,20 @@ import Shell from '../../../components/sovet/Shell.astro';
     (function () {
       var errorBox = document.getElementById('loginError');
       var form = document.getElementById('loginForm');
+      var KEY = 'sovetToken';
+
+      function getTok() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+      function setTok(t) { try { localStorage.setItem(KEY, t); } catch (e) {} }
 
       // Сессия есть — ведём на /sovet/ (порт showLogin: if CouncilAuth::id() → Location /sovet).
-      fetch('/api/council/me', { credentials: 'include', cache: 'no-store' })
-        .then(function (r) { if (r.ok) window.location.replace('/sovet/'); })
-        .catch(function () {});
+      (function () {
+        var t = getTok();
+        var hdrs = {};
+        if (t) hdrs['Authorization'] = 'Bearer ' + t;
+        fetch('https://residents-v2.vercel.app/api/council/me', { headers: hdrs, credentials: 'omit', cache: 'no-store' })
+          .then(function (r) { if (r.ok) window.location.replace('/sovet/'); })
+          .catch(function () {});
+      })();
 
       function showError(msg) {
         errorBox.textContent = msg;
@@ -40,9 +49,9 @@ import Shell from '../../../components/sovet/Shell.astro';
         e.preventDefault();
         var btn = form.querySelector('button[type="submit"]');
         btn.disabled = true;
-        fetch('/api/council/login', {
+        fetch('https://residents-v2.vercel.app/api/council/login', {
           method: 'POST',
-          credentials: 'include',
+          credentials: 'omit',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             email: document.getElementById('email').value.trim(),
@@ -51,7 +60,11 @@ import Shell from '../../../components/sovet/Shell.astro';
         })
           .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (res) {
-            if (res.ok && res.d.ok) { window.location.replace(res.d.redirect || '/sovet/'); return; }
+            if (res.ok && res.d.ok) {
+              if (res.d.token) setTok(res.d.token);
+              window.location.replace(res.d.redirect || '/sovet/');
+              return;
+            }
             showError(res.d.error || 'Ошибка входа. Попробуйте ещё раз.');
             btn.disabled = false;
           })

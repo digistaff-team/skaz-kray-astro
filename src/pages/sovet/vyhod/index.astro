@@ -19,9 +19,10 @@ import Shell from '../../../components/sovet/Shell.astro';
         e.preventDefault();
         var btn = e.target.querySelector('button[type="submit"]');
         btn.disabled = true;
-        fetch('/api/council/logout', { method: 'POST', credentials: 'include' })
+        fetch('https://residents-v2.vercel.app/api/council/logout', { method: 'POST', credentials: 'omit' })
           .catch(function () {})
           .then(function () {
+            try { localStorage.removeItem('sovetToken'); } catch (e) {}
             // Только куш чистит logout в легаси: Clear-Site-Data: "cache" —
             // куки гаснут сами (clearCookie на сервере), вход жителя не трогаем.
             try { window.caches && caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); }); } catch (e) {}

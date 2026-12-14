@@ -33,6 +33,14 @@ const REPEAT_HOURS = 6;
 /** Скачок больше этого за шаг — верим с оговоркой, см. докблок. */
 const JUMP_GUARD_CM = 300;
 
+/** Формирует подпись изменения уровня за произвольный период. */
+function formatChangeSince(cm: number): string {
+  const abs = Math.round(Math.abs(cm));
+  if (abs < 1) { return 'без изменений'; }
+  const verb = cm > 0 ? 'поднялась' : 'опустилась';
+  return `${verb} на ${abs} см`;
+}
+
 interface AlertState {
   status: WaterStatus;
   levelCm: number;
@@ -80,8 +88,15 @@ export async function checkWaterAlert(now: Date = new Date()): Promise<string | 
     return null;
   }
 
-  const change = Number(row.change24h);
-  const text = message(status, level, change, jumped, isImproving(status, prev), roadGap);
+  // Изменение уровня с момента предыдущего алерта (если он был), иначе — за сутки.
+  const changeSincePrev = prev !== null && prev.notifiedAt !== null
+    ? level - prev.levelCm
+    : Number(row.change24h);
+  const changeText = prev !== null && prev.notifiedAt !== null
+    ? formatChangeSince(changeSincePrev)
+    : changeLabel(Number(row.change24h));
+
+  const text = message(status, level, changeText, jumped, isImproving(status, prev), roadGap);
   await send(text);
   await rememberState(status, level, now);
   return text;
@@ -130,14 +145,14 @@ function shouldNotify(status: WaterStatus, prev: AlertState | null, now: Date): 
 function message(
   status: WaterStatus,
   levelCm: number,
-  changeCm: number,
+  changeText: string,
   suspect = false,
   improving = false,
   roadGapCm?: number
 ): string {
   const gap = bridgeGapCm(levelCm);
   const gapText = formatDistance(Math.abs(gap));
-  let tail = `Уровень ${formatMeters(toBsv(levelCm), 2)} БСВ, ${changeLabel(changeCm)}.`;
+  let tail = `Уровень ${formatMeters(toBsv(levelCm), 2)} БСВ, ${changeText}.`;
 
   // Замер после резкого скачка мог прийти и от сбоя источника — просим проверить.
   if (suspect) {

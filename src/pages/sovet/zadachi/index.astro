@@ -284,17 +284,14 @@ import Shell from '../../../components/sovet/Shell.astro';
     </details>`;
   }
 
-  /** Карточка архива — порт .sovet-arch из tasks.php. */
+  /** Карточка архива — порт .sovet-arch из tasks.php. Просмотр + «Вернуть в работу» (удаления нет). */
   function archHtml(t: any): string {
     const spent = Number(t.spent) || 0;
-    return `<div class="res-card sovet-arch" id="task-${t.id}">
+    return `<div class="res-card sovet-arch sovet-arch--readonly" id="task-${t.id}">
       <span class="sovet-arch-title">${esc(t.title)}</span>
       <span class="res-meta">${t.assignee ? esc(t.assignee) : '—'}${spent > 0 ? ' · ' + money(spent) + ' ₽' : ''}</span>
       <span class="sovet-arch-actions">
         <button class="sovet-arch-ico" type="button" data-reopen="${t.id}" title="Вернуть в работу" aria-label="Вернуть в работу"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-2"/></svg></button>
-        <form data-del-task="${t.id}" data-confirm="Удалить задачу?">
-          <button class="sovet-arch-ico sovet-arch-ico--del" type="submit" title="Удалить" aria-label="Удалить"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 7V5h4v2"/><path d="M6 7l1 13h10l1-13"/></svg></button>
-        </form>
       </span>
       ${(t.photos || []).length
         ? '<div class="photo-preview sovet-arch-photos">' + t.photos.map((p: any) =>
@@ -596,8 +593,11 @@ import Shell from '../../../components/sovet/Shell.astro';
   });
 
   // ─── Делегирование: удаление/возврат задач, сохранение правки, фото, подзадачи ───
+  // В режиме чтения (readonly) архивные карточки не имеют кнопок удаления.
+  // Кнопка «Вернуть в работу» (data-reopen) остаётся рабочей.
   document.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
+    // «Вернуть в работу» работает и в readonly-архиве.
     const reopen = t.closest('[data-reopen]');
     if (reopen) {
       post(`/api/council/tasks/${reopen.getAttribute('data-reopen')}/reopen`, {})

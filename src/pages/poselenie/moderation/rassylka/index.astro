@@ -67,6 +67,33 @@ import Base from '../../../../layouts/Base.astro';
       </div>
     </section>
 
+    <!-- ── Уровень воды ─────────────────────────────────────────────────── -->
+    <section class="mod-card mod-card--wide">
+      <h2 class="mod-h2">Уровень воды</h2>
+      <p class="app-status" style="margin:.2rem 0 .6rem">
+        Подписчики алертов о подъёме Шебша (чек-бокс «Получать уведомления» в модалке уровня воды).
+        Здесь можно вручную переключить подписку семьи.
+      </p>
+
+      <h3 class="mod-h3">Сейчас подписаны</h3>
+      <div id="waterSubsBox">
+        <p class="mod-empty" id="waterSubsLoading">Загружаем подписчиков…</p>
+      </div>
+
+      <h3 class="mod-h3">Подписаться / отписаться</h3>
+      <form id="waterToggleForm" class="mod-inline">
+        <select id="waterFamilySelect"></select>
+        <label class="mod-checkbox">
+          <input type="checkbox" id="waterEnabledCheckbox" checked /> Подписан на алерты
+        </label>
+        <button class="res-btn" type="submit">Сохранить</button>
+      </form>
+      <p class="app-status" style="margin:.2rem 0 0">
+        Семьи с Telegram без галочки жителя появятся в списке автоматически,
+        как только житель включит чек-бокс в модалке.
+      </p>
+    </section>
+
     <!-- ── Последние отправленные ─────────────────────────────────────────── -->
     <section class="mod-card mod-card--wide">
       <h2 class="mod-h2">Последние отправленные</h2>
@@ -140,6 +167,11 @@ import Base from '../../../../layouts/Base.astro';
       var currentList = 0;
       var groupChats = [];
       var lists = [];
+
+      var waterSubsBox = document.getElementById('waterSubsBox');
+      var waterSubsLoading = document.getElementById('waterSubsLoading');
+      var waterFamilySelect = document.getElementById('waterFamilySelect');
+      var waterEnabledCheckbox = document.getElementById('waterEnabledCheckbox');
 
       function authHeaders() {
         var t = '';
@@ -371,6 +403,7 @@ import Base from '../../../../layouts/Base.astro';
           lists = d.lists || [];
           groupChats = d.groupChats || [];
           fillSelect(familySelect, d.targets || [], 'id', function (f) { return f.name; });
+          if (typeof fillWaterFamilySelect === 'function') fillWaterFamilySelect();
           renderLists();
         });
       }
@@ -545,9 +578,97 @@ import Base from '../../../../layouts/Base.astro';
         }).catch(function () { showError('Ошибка связи.'); });
       });
 
+      // ── Уровень воды ──────────────────────────────────────────────────────
+
+      function loadWaterSubscribers() {
+        return api('/api/moderation/water-subscribers').then(function (res) {
+          if (waterSubsLoading) waterSubsLoading.hidden = true;
+          if (!res.ok) {
+            waterSubsBox.innerHTML = '<p class="mod-empty">Не удалось загрузить подписчиков.</p>';
+            return;
+          }
+          var items = (res.data && res.data.subscribers) || [];
+          if (!items.length) {
+            waterSubsBox.innerHTML = '<p class="mod-empty">Подписчиков на алерты воды пока нет.</p>';
+          } else {
+            waterSubsBox.innerHTML = '<div class="mod-table-wrap"><table class="mod-table">' +
+              '<thead><tr><th>Семья</th><th>Email</th><th>Telegram</th><th></th></tr></thead><tbody>' +
+              items.map(function (s) {
+                return '<tr>' +
+                  '<td>' + esc(s.name) + '</td>' +
+                  '<td>' + esc(s.email || '—') + '</td>' +
+                  '<td>' + (s.telegramId ? esc(s.telegramId) : '—') + '</td>' +
+                  '<td class="mod-cell-actions"><button type="button" class="res-btn res-btn--ghost js-water-remove" data-id="' + s.id + '">Отписать</button></td>' +
+                '</tr>';
+              }).join('') +
+              '</tbody></table></div>';
+          }
+        }).catch(function (err) {
+          if (waterSubsLoading) waterSubsLoading.hidden = true;
+          if (!(err && err.auth)) {
+            waterSubsBox.innerHTML = '<p class="mod-empty">Не удалось загрузить подписчиков.</p>';
+          }
+        });
+      }
+
+      function fillWaterFamilySelect() {
+        // Семьи с Telegram из основного селекта рассылки — берём из уже загруженных targets.
+        var opts = familySelect.options;
+        waterFamilySelect.innerHTML = '';
+        for (var i = 0; i < opts.length; i++) {
+          var opt = opts[i];
+          if (!opt.value || opt.value === '0') continue;
+          var o = document.createElement('option');
+          o.value = opt.value;
+          o.textContent = opt.textContent;
+          waterFamilySelect.appendChild(o);
+        }
+        if (!waterFamilySelect.options.length) {
+          waterFamilySelect.innerHTML = '<option value="0">— нет семей с Telegram —</option>';
+        }
+      }
+
+      if (waterSubsBox) {
+        waterSubsBox.addEventListener('click', function (e) {
+          var btn = e.target.closest('.js-water-remove');
+          if (!btn) return;
+          var id = Number(btn.getAttribute('data-id'));
+          if (!id) return;
+          if (!window.confirm('Отписать эту семью от алертов уровня воды?')) return;
+          btn.disabled = true;
+          api('/api/moderation/water-subscribers/' + id + '/toggle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: false })
+          }).then(function (res) {
+            if (!res.ok) { btn.disabled = false; showError(res.data.error || 'Не удалось отписать.'); return; }
+            showDone(res.data.message || 'Семья отписана от алертов воды.');
+            loadWaterSubscribers();
+          }).catch(function () { btn.disabled = false; showError('Ошибка связи.'); });
+        });
+      }
+
+      document.getElementById('waterToggleForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        hideFlash();
+        var id = Number(waterFamilySelect.value);
+        if (!id) { showError('Выберите семью с Telegram.'); return; }
+        var enabled = waterEnabledCheckbox.checked;
+        api('/api/moderation/water-subscribers/' + id + '/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: enabled })
+        }).then(function (res) {
+          if (!res.ok) { showError(res.data.error || 'Не удалось сохранить подписку.'); return; }
+          showDone(res.data.message || 'Подписка сохранена.');
+          loadWaterSubscribers();
+        }).catch(function () { showError('Ошибка связи.'); });
+      });
+
       // ── Старт ─────────────────────────────────────────────────────────────
 
       syncTargetRows();
+      loadWaterSubscribers();
       loadRecent();
       reloadLists().then(function () {
         if (!familySelect.options.length) {
@@ -592,6 +713,7 @@ import Base from '../../../../layouts/Base.astro';
     .mod-inline { display: flex; gap: .6rem; flex-wrap: wrap; align-items: flex-start; margin: .4rem 0 .8rem; }
     .mod-inline input[type="text"], .mod-inline select { flex: 1; min-width: 200px; margin-top: 0; }
     .mod-inline .res-btn { margin-top: 0; padding: .45rem 1rem; font-size: .9rem; }
+    .mod-checkbox { display: inline-flex; align-items: center; gap: .4rem; font-size: .92rem; font-weight: 600; }
     /* Таблица адресатов: мелкий текст и рамки ячеек; широкие Telegram
        на мобильных скроллятся внутри mod-table-wrap. */
     .mod-table-wrap { overflow-x: auto; margin: .4rem 0 .8rem; }

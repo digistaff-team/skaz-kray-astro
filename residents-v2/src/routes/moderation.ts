@@ -860,15 +860,73 @@ router.post('/broadcast/edit-text', requireAdmin, async (req: AuthRequest, res) 
     }
 
     res.json({
-      total: rows.length,
-      edited,
-      failed,
-      errors,
-      message: 'Заменено: ' + edited + ' из ' + rows.length + (failed ? ', ошибок: ' + failed + '.' : '.'),
-    });
+    total: rows.length,
+    edited,
+    failed,
+    errors,
+    message: 'Заменено: ' + edited + ' из ' + rows.length + (failed ? ', ошибок: ' + failed + '.' : '.'),
+  });
   } catch (err) {
     console.error('Broadcast edit text:', err);
     res.status(500).json({ error: 'Ошибка замены' });
+  }
+});
+
+// ── Подписка на алерты уровня воды (Уровень воды в Шебше) ──────────────────
+
+/** GET /api/moderation/water-subscribers — все подписчики алертов уровня воды.
+ * Администратор видит, у кого включена галочка «Получать уведомления»
+ * в модалке уровня воды, и может вручную добавлять/убирать подписку. */
+router.get('/water-subscribers', requireAdmin, async (_req: AuthRequest, res) => {
+  try {
+    const subscribers = await db.family.findMany({
+      where: {
+        status: 'active',
+        wantsWaterAlerts: true,
+      },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, email: true, telegramId: true },
+    });
+
+    res.json({
+      subscribers: subscribers.map((f) => ({
+        id: f.id,
+        name: f.name,
+        email: f.email,
+        hasTelegram: f.telegramId !== null,
+        telegramId: f.telegramId === null ? null : Number(f.telegramId),
+      })),
+    });
+  } catch (err) {
+    console.error('Water subscribers:', err);
+    res.status(500).json({ error: 'Ошибка' });
+  }
+});
+
+/** POST /api/moderation/water-subscribers/:id/toggle — включить/выключить
+ * подписку на алерты уровня воды для семьи. Тело: { enabled: boolean }. */
+router.post('/water-subscribers/:id/toggle', requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    const enabled = req.body?.enabled === true;
+
+    const family = await db.family.findUnique({ where: { id } });
+    if (!family) return res.status(404).json({ error: 'Семья не найдена' });
+
+    const updated = await db.family.update({
+      where: { id },
+      data: { wantsWaterAlerts: enabled },
+      select: { id: true, name: true, wantsWaterAlerts: true },
+    });
+
+    res.json({
+      message: 'Подписка «Уровень воды» для «' + updated.name + '» ' +
+        (updated.wantsWaterAlerts ? 'включена' : 'выключена'),
+      family: updated,
+    });
+  } catch (err) {
+    console.error('Water subscriber toggle:', err);
+    res.status(500).json({ error: 'Ошибка' });
   }
 });
 

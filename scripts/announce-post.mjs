@@ -111,16 +111,18 @@ function getConfig() {
   const httpProxy = process.env.HTTP_PROXY || env.HTTP_PROXY || '';
   if (httpProxy) {
     // Формат: host:port:login:pass
-    const parts = httpProxy.split(':');
-    if (parts.length === 4) {
-      const [host, port, login, pass] = parts;
-      finalProxyUrl = `http://${login}:${pass}@${host}:${port}`;
-    } else if (parts.length === 2) {
-      // Формат: host:port
-      finalProxyUrl = `http://${httpProxy}`;
-    } else if (httpProxy.startsWith('http')) {
-      // Уже полный URL
+    if (httpProxy.startsWith('http')) {
+      // уже полный URL (http://login:pass@host:port) — проверяем до split(':')
       finalProxyUrl = httpProxy;
+    } else {
+      const parts = httpProxy.split(':');
+      if (parts.length === 4) {
+        const [host, port, login, pass] = parts;
+        finalProxyUrl = `http://${login}:${pass}@${host}:${port}`;
+      } else if (parts.length === 2) {
+        // формат: host:port
+        finalProxyUrl = `http://${httpProxy}`;
+      }
     }
   }
 
@@ -383,9 +385,10 @@ async function sendMessage(botToken, chatId, text, replyMarkup = null, parseMode
 async function uploadMaxImage(botToken, coverPath) {
   if (!botToken || !coverPath) return null;
   const rel = coverPath.replace(/^\/+/, '');
-  const filePath = path.isAbsolute(coverPath)
-    ? coverPath
-    : path.join(ROOT, 'public', rel);
+  // На Windows path.isAbsolute('/images/...') === true, поэтому URL-путь
+  // сайта (с ведущим слэшем) сначала пробуем как файл в public/.
+  const publicPath = path.join(ROOT, 'public', rel);
+  const filePath = fs.existsSync(publicPath) ? publicPath : coverPath;
   if (!fs.existsSync(filePath)) {
     console.error(`MAX upload: файл обложки не найден — ${filePath}`);
     return null;

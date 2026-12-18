@@ -20,5 +20,15 @@
     "target": "max-channel",
     "sentAt": "2026-12-13T11:06:56.000Z",
     "note": "Переотправлено с обложкой после фикса загрузки изображений в MAX (POST /uploads + multipart). Текстовая версия удалена."
+  },
+  "post-announce:plany-na-2027-god-vstrecha-zhitelej": {
+    "messageId": 25247,
+    "target": "chat",
+    "sentAt": "2026-12-18T18:09:25.437Z"
+  },
+  "post-announce:plany-na-2027-god-vstrecha-zhitelej:channel": {
+    "messageId": 61,
+    "target": "channel",
+    "sentAt": "2026-12-18T18:09:25.860Z"
   }
 }

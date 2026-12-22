@@ -75,6 +75,8 @@ final class CouncilData
     public static function protocols(): array
     {
         return [
+            ['title' => 'Протокол встречи Совета 21.12.2026', 'href' => 'https://docs.google.com/document/d/1E5hxd8bWq_v0t9MLzSyM0g3qTJI_gu1dhvpWJO4xlMM/edit?usp=sharing'],
+            ['title' => 'Протокол встречи Совета 14.12.2026', 'href' => 'https://docs.google.com/document/d/1tpSKmM3ySuWf1QdKQI6sU2XQIzge1KZMmuTahjM3c44/edit?usp=sharing'],
             ['title' => 'Протокол встречи Совета 07.12.2026', 'href' => 'https://docs.google.com/document/d/1DpNt7DQdoU36RE0rBxqhOfgdQhDaANr_usjV6xr0L7I/edit?usp=sharing'],
             ['title' => 'Протокол встречи Совета 30.11.2026', 'href' => 'https://docs.google.com/document/d/1CRjPM_3Y9OF-hTwsz61dj3NDEb2NtDxTcEf_O-_GZeA/edit?usp=sharing'],
             ['title' => 'Протокол встречи Совета 23.11.2026', 'href' => 'https://docs.google.com/document/d/1tPAx-u-g14AtndK1QjdOBeA0IyKE7Cyc-EamD1oJG_M/edit?usp=sharing'],

@@ -27,8 +27,24 @@
     "sentAt": "2026-12-18T18:09:25.437Z"
   },
   "post-announce:plany-na-2027-god-vstrecha-zhitelej:channel": {
-    "messageId": 61,
+    "messageId": 62,
     "target": "channel",
-    "sentAt": "2026-12-18T18:09:25.860Z"
+    "sentAt": "2026-12-18T18:25:54.958Z",
+    "note": "Заменено на пост с обложкой (sendPhoto)."
+  },
+  "post-announce:plany-na-2027-god-vstrecha-zhitelej:max": {
+    "messageId": "sent",
+    "target": "max-channel",
+    "sentAt": "2026-12-18T18:22:40.620Z"
+  },
+  "post-announce:popechitelskij-sovet-iznutri": {
+    "messageId": 25298,
+    "target": "chat",
+    "sentAt": "2026-12-23T15:44:56.755Z"
+  },
+  "post-announce:popechitelskij-sovet-iznutri:channel": {
+    "messageId": 63,
+    "target": "channel",
+    "sentAt": "2026-12-23T15:44:57.015Z"
   }
 }

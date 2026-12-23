@@ -113,6 +113,8 @@ node scripts/novosti-collection.mjs  # описание коллекции «Н�
 node scripts/announce-post.mjs       # анонс статьи в чат жителей (@SkazKray_bot)
 ```
 
+**Правка уже опубликованного анонса в Telegram-группе:** `editMessageText` БЕЗ `reply_markup` сбрасывает inline-кнопку «Читать статью на сайте» — Telegram удаляет клавиатуру. Поэтому при редактировании текста надо либо передавать `reply_markup` вместе с текстом в том же вызове `editMessageText`, либо после правки вызвать `editMessageReplyMarkup` с прежней кнопкой. message_id анонса лежит в `.announce-cache.json` (`post-announce:<slug>`).
+
 ### Раздел жителей v2 (`residents-v2/`) — **активный бэкенд**
 
 ```bash

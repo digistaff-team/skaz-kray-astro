@@ -32,6 +32,7 @@ import { budgetRoutes } from './routes/budget';
 import { tasksRoutes } from './routes/tasks';
 import { waterLevelRoutes } from './routes/water-level';
 import { waterAlertRoutes } from './routes/waterAlert';
+import { newsletterRoutes } from './routes/newsletter';
 
 const app = express();
 
@@ -101,6 +102,7 @@ app.use('/api/budget', budgetRoutes);
 app.use('/api/tasks', tasksRoutes);
 app.use('/api/water', waterLevelRoutes);
 app.use('/api/water', waterAlertRoutes);
+app.use('/api/newsletter', newsletterRoutes);
 
 // Health check
 app.get('/api/health', (_req: any, res: any) => {

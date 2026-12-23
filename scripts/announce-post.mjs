@@ -109,7 +109,7 @@ function getConfig() {
   let finalProxyUrl = '';
 
   const httpProxy = process.env.HTTP_PROXY || env.HTTP_PROXY || '';
-  if (httpProxy) {
+  if (httpProxy && httpProxy !== 'off' && httpProxy !== 'none' && httpProxy !== '0') {
     // Формат: host:port:login:pass
     if (httpProxy.startsWith('http')) {
       // уже полный URL (http://login:pass@host:port) — проверяем до split(':')
@@ -276,11 +276,11 @@ function firstSubstantialParagraph(p) {
   return first.length > 300 ? first.slice(0, 300).replace(/\s+\S*$/, '') + '…' : first;
 }
 
-/** Текст для канала: заголовок + приветствие + первый абзац + ссылка + хештеги. */
+/** Текст для канала: заголовок + первый абзац + ссылка + хештеги. */
 function channelTextOf(p, url) {
   const firstPara = firstSubstantialParagraph(p);
   const hashtags = '#СказочныйКрай #НовостиПоселения #Кубань';
-  return `<b>${p.title}</b>\n\nДорогие друзья! ☀\n\n${firstPara}\n\nЧитайте <a href="${url}">продолжение на сайте</a>\n\n${hashtags}`;
+  return `<b>${p.title}</b>\n\n${firstPara}\n\nЧитайте <a href="${url}">продолжение на сайте</a>\n\n${hashtags}`;
 }
 
 /** Экранирование HTML для MAX (сообщение уходит с format: 'html'). */
@@ -292,7 +292,7 @@ function escapeHtml(s) {
 function maxChannelTextOf(p, url) {
   const firstPara = firstSubstantialParagraph(p);
   const hashtags = '#СказочныйКрай #НовостиПоселения #Кубань';
-  return `${escapeHtml(p.title)}\n\nДорогие друзья! ☀\n\n${escapeHtml(firstPara)}\n\nЧитайте <a href="${url}">продолжение на сайте</a>\n\n${hashtags}`;
+  return `${escapeHtml(p.title)}\n\n${escapeHtml(firstPara)}\n\nЧитайте <a href="${url}">продолжение на сайте</a>\n\n${hashtags}`;
 }
 
 // ---------- Telegram API ----------
@@ -350,6 +350,56 @@ async function sendMessage(botToken, chatId, text, replyMarkup = null, parseMode
           return null;
         }
         // 5xx — пробуем ещё раз
+        throw new Error(`HTTP ${statusCode}: ${data.description || 'server error'}`);
+      }
+      return data.result.message_id;
+    } catch (err) {
+      const isLast = attempt === retries;
+      if (isLast) {
+        console.error(`Telegram API error after ${retries} attempts: ${err.message}`);
+        return null;
+      }
+      console.warn(`Попытка ${attempt}/${retries} не удалась: ${err.message}. Ждём 2 сек...`);
+      await new Promise(r => setTimeout(r, 2000));
+    }
+  }
+  return null;
+}
+
+/**
+ * Отправить фото с подписью в Telegram (sendPhoto).
+ * Файл берём локальный из public/ (как в MAX) — не зависим от доступности сайта.
+ * Если файла нет или фото не отправилось — возвращаем null (вызывающий код
+ * откатится на текстовое сообщение).
+ */
+async function sendPhoto(botToken, chatId, photoPath, caption, parseMode = null, proxyUrl = '', retries = 3) {
+  const rel = String(photoPath || "").split("/").filter(Boolean).join("/");
+  const publicPath = path.join(ROOT, 'public', rel);
+  const filePath = fs.existsSync(publicPath) ? publicPath : photoPath;
+  if (!filePath || !fs.existsSync(filePath)) return null;
+
+  const url = `${TELEGRAM_API}${botToken}/sendPhoto`;
+  const captionSafe = String(caption).slice(0, 1024);
+
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const form = new FormData();
+      form.append('chat_id', String(chatId));
+      form.append('caption', captionSafe);
+      if (parseMode) form.append('parse_mode', parseMode);
+      form.append('photo', new Blob([fs.readFileSync(filePath)]), path.basename(filePath));
+
+      const options = { method: 'POST', body: form };
+      const agent = getProxyAgent(proxyUrl);
+      if (agent) options.dispatcher = agent;
+
+      const { statusCode, body: resBody } = await request(url, options);
+      const data = JSON.parse(await readBodyText(resBody));
+      if (statusCode !== 200 || !data.ok) {
+        if (statusCode < 500) {
+          console.error(`Telegram API error (${statusCode}): ${data.description || JSON.stringify(data)}`);
+          return null;
+        }
         throw new Error(`HTTP ${statusCode}: ${data.description || 'server error'}`);
       }
       return data.result.message_id;
@@ -644,7 +694,13 @@ for (const post of targets) {
   // 2. Отправка в канал (без кнопки, свой формат)
   if (config.articleChannelId && (!channelDuplicate || opts.force)) {
     const channelText = channelTextOf(post, url);
-    const messageId = await sendMessage(config.botToken, config.articleChannelId, channelText, null, 'HTML', config.proxyUrl);
+    let messageId = post.cover
+      ? await sendPhoto(config.botToken, config.articleChannelId, post.cover, channelText, 'HTML', config.proxyUrl)
+      : null;
+    if (!messageId) {
+      if (post.cover) console.warn('Фото в канал не отправилось — отправляю текстом');
+      messageId = await sendMessage(config.botToken, config.articleChannelId, channelText, null, 'HTML', config.proxyUrl);
+    }
     if (messageId) {
       markSent(cache, channelContext, messageId, 'channel');
       saveCache(cache); // сразу на диск — см. комментарий про чат выше

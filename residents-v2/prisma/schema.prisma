@@ -627,6 +627,41 @@ model BroadcastListMember {
   @@map("broadcast_list_members")
 }
 
+// Подписчики e-mail рассылки. Список может не совпадать с families: приходят
+// адреса от людей, которые никогда не заводили аккаунт в портале.
+// status: 'subscribed' | 'unsubscribed' — отписанные не получают письма,
+// но и адрес не теряем (человек мог вернуться через год).
+model EmailSubscriber {
+  id         Int       @id @default(autoincrement())
+  email      String    @unique @db.VarChar(255)
+  name       String    @default("") @db.VarChar(160)
+  status     String    @default("subscribed") @db.VarChar(16)
+  // Токен отписки в ссылке {{unsubscribe}}: короткий хэш, не email, чтобы
+  // чужой не мог отписать по перебору адресов.
+  token      String    @unique @db.Char(32)
+  source     String    @default("import") @db.VarChar(32)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  lastSentAt DateTime? @map("last_sent_at") @db.Timestamptz
+
+  @@index([status])
+  @@map("email_subscribers")
+}
+
+// Журнал e-mail рассылок: одна запись на партию (тема + получатели),
+// чтобы видеть, кому и что уже уходило, и не отправлять дважды.
+model EmailBroadcast {
+  id         Int       @id @default(autoincrement())
+  subject    String    @db.VarChar(255)
+  bodyHtml   String    @map("body_html") @db.Text
+  total      Int       @default(0)
+  sent       Int       @default(0)
+  failed     Int       @default(0)
+  slug       String    @default("") @db.VarChar(200)
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@map("email_broadcasts")
+}
+
 // ======================== ВСПОМОГАТЕЛЬНЫЕ ========================
 
 model PasswordReset {

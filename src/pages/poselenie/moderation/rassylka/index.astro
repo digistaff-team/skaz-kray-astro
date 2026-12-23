@@ -112,7 +112,7 @@ const postList = posts
     <section class="mod-card mod-card--wide">
       <h2 class="mod-h2">E-mail рассылка</h2>
       <p class="app-status" style="margin:.2rem 0 .6rem">
-        Анонс статьи уходит подписчикам по почте (SMTP Beget, ящик noreply@skaz-kray.ru). Письмо содержит
+        Анонс статьи уходит подписчикам по почте (SMTP Beget, ящик poselenie@skaz-kray.ru). Письмо содержит
         обложку, анонс, кнопку «Читать статью на сайте» и ссылку отписки.
       </p>
 
@@ -131,6 +131,7 @@ const postList = posts
       <div class="mod-inline">
         <button class="res-btn" type="button" id="emailTestBtn">Отправить тест себе</button>
         <button class="res-btn" type="button" id="emailSendBtn">Разослать подписчикам</button>
+        <button class="res-btn res-btn--ghost" type="button" id="emailHealthBtn">Проверить почту</button>
       </div>
       <div id="emailProgress" class="mod-meta" hidden></div>
     </section>
@@ -952,6 +953,22 @@ const postList = posts
           emailSendBtn.textContent = 'Разослать подписчикам';
           emailProgress.hidden = true;
         });
+      });
+
+      // «Проверить почту» — verify() на SMTP: видно сразу, рабочий ли ящик и порт.
+      document.getElementById('emailHealthBtn').addEventListener('click', function () {
+        var btn = this;
+        hideFlash();
+        btn.disabled = true;
+        api('/api/newsletter/health').then(function (res) {
+          btn.disabled = false;
+          var d = res.data || {};
+          if (d.ok) {
+            showDone('Почтовый сервер отвечает: ' + (d.host || '') + ', ящик ' + (d.user || '') + '.');
+          } else {
+            showError('Почта не работает: ' + (d.error || 'неизвестная ошибка') + ' (хост ' + (d.host || '—') + ').');
+          }
+        }).catch(function () { btn.disabled = false; showError('Ошибка связи.'); });
       });
 
       // ── Старт ─────────────────────────────────────────────────────────────

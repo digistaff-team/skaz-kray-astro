@@ -103,6 +103,7 @@ app.use('/api/tasks', tasksRoutes);
 app.use('/api/water', waterLevelRoutes);
 app.use('/api/water', waterAlertRoutes);
 app.use('/api/newsletter', newsletterRoutes);
+app.use('/api/email', newsletterRoutes);
 
 // Health check
 app.get('/api/health', (_req: any, res: any) => {

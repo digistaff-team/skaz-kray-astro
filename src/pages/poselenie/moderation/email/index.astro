@@ -1,0 +1,492 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+
+// Список статей для e-mail рассылки: заголовок, slug, описание, обложка.
+const posts = await getCollection('posts');
+const postList = posts
+  .filter((p) => p.data.title && p.data.date)
+  .sort((a, b) => String(b.data.date).localeCompare(String(a.data.date)))
+  .slice(0, 60)
+  .map((p) => ({
+    slug: p.id.replace(/\/(index)?$/, ''),
+    title: p.data.title,
+    desc: (p.data.seoDescription || p.data.excerpt || '').slice(0, 300),
+    cover: p.data.cover || '',
+  }));
+---
+<Base title="Емайл‑рассылка — модерация" noindex>
+  <div class="wrap mod">
+    <header class="app-head">
+      <img class="app-logo" src="/images/Logo_SK_204x204.png" alt="" width="56" height="56" />
+      <div class="app-hello">
+        <b>Сказочный Край</b>
+        <span>админ-панель портала</span>
+      </div>
+    </header>
+
+    <div class="mod-back">
+      <a href="/poselenie/">← На главную</a>
+      <span class="mod-nav">
+        <a href="/poselenie/moderation/">Модерация</a>
+        <a href="/poselenie/moderation/razdely/">Разделы</a>
+        <a href="/poselenie/moderation/rassylka/">Рассылка в Telegram</a>
+        <a href="/poselenie/moderation/email/">Емайл‑рассылка</a>
+      </span>
+    </div>
+
+    <h1>Емайл‑рассылка</h1>
+    <p class="app-status">
+      Анонс статьи уходит подписчикам по почте (SMTP Beget, ящик poselenie@skaz-kray.ru). Письмо содержит
+      обложку, анонс, кнопку «Читать статью на сайте» и ссылку отписки.
+    </p>
+
+    <div class="res-flash res-flash--success" id="emailDone" hidden></div>
+    <div class="res-flash res-flash--error" id="emailError" hidden></div>
+
+    <!-- ── Анонс статьи ────────────────────────────────────────────────────── -->
+    <section class="mod-card mod-card--wide">
+      <h2 class="mod-h2">Анонс статьи</h2>
+      <label class="mod-label">Статья
+        <select id="emailPostSelect" data-posts={JSON.stringify(postList)}>
+          <option value="">— выберите статью —</option>
+          {postList.map((p) => (
+            <option value={p.slug}>{p.title}</option>
+          ))}
+        </select>
+      </label>
+      <label class="mod-label">Тема письма (можно оставить пустой — возьмётся заголовок статьи)
+        <input type="text" id="emailSubject" maxlength="200" />
+      </label>
+      <div class="mod-inline">
+        <button class="res-btn" type="button" id="emailTestBtn">Отправить тест себе</button>
+        <button class="res-btn" type="button" id="emailSendBtn">Разослать подписчикам</button>
+        <button class="res-btn res-btn--ghost" type="button" id="emailHealthBtn">Проверить почту</button>
+      </div>
+      <div id="emailProgress" class="mod-meta" hidden></div>
+    </section>
+
+    <!-- ── Подписчики e-mail ──────────────────────────────────────────────── -->
+    <section class="mod-card mod-card--wide">
+      <h2 class="mod-h2">Подписчики e-mail</h2>
+      <div id="emailCounts" class="mod-meta" hidden></div>
+
+      <h3 class="mod-h3">Импорт списка адресов</h3>
+      <p class="app-status" style="margin:.2rem 0 .4rem">
+        Вставьте адреса по одному в строке: <code>email</code>, <code>Имя &lt;email&gt;</code>
+        или <code>email, Имя</code>. Дубли пропускаются автоматически.
+      </p>
+      <form id="emailImportForm">
+        <label class="mod-label">Список адресов
+          <textarea id="emailImportText" rows="6" placeholder="ivan@example.com&#10;Мария &lt;maria@example.com&gt;&#10;petr@example.com, Пётр"></textarea>
+        </label>
+        <button class="res-btn" type="submit" id="emailImportBtn">Импортировать</button>
+      </form>
+
+      <h3 class="mod-h3">Адреса</h3>
+      <div id="emailSubsBox">
+        <p class="mod-empty" id="emailSubsLoading">Загружаем подписчиков…</p>
+      </div>
+    </section>
+
+    <!-- ── Журнал отправленных ─────────────────────────────────────────────── -->
+    <section class="mod-card mod-card--wide">
+      <h2 class="mod-h2">Журнал рассылок</h2>
+      <p class="app-status" style="margin:.2rem 0 .6rem">
+        Последние отправленные письма. Журнал обновляется после завершения рассылки.
+      </p>
+      <div id="emailBroadcastsBox">
+        <p class="mod-empty" id="emailBroadcastsLoading">Загружаем журнал…</p>
+      </div>
+    </section>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var TOKEN_KEY = 'skazV2Token';
+      var doneBox = document.getElementById('emailDone');
+      var errorBox = document.getElementById('emailError');
+
+      var emailPostSelect = document.getElementById('emailPostSelect');
+      var emailSubject = document.getElementById('emailSubject');
+      var emailTestBtn = document.getElementById('emailTestBtn');
+      var emailSendBtn = document.getElementById('emailSendBtn');
+      var emailProgress = document.getElementById('emailProgress');
+      var emailImportForm = document.getElementById('emailImportForm');
+      var emailImportText = document.getElementById('emailImportText');
+      var emailImportBtn = document.getElementById('emailImportBtn');
+      var emailSubsBox = document.getElementById('emailSubsBox');
+      var emailSubsLoading = document.getElementById('emailSubsLoading');
+      var emailCounts = document.getElementById('emailCounts');
+      var emailBroadcastsBox = document.getElementById('emailBroadcastsBox');
+      var emailBroadcastsLoading = document.getElementById('emailBroadcastsLoading');
+      var emailHealthBtn = document.getElementById('emailHealthBtn');
+
+      var emailPosts = [];
+      try { emailPosts = JSON.parse(emailPostSelect.getAttribute('data-posts') || '[]'); } catch (e) { emailPosts = []; }
+
+      function emailPostBySlug(slug) {
+        for (var i = 0; i < emailPosts.length; i++) if (emailPosts[i].slug === slug) return emailPosts[i];
+        return null;
+      }
+
+      function emailPayload(slug, extra) {
+        var p = emailPostBySlug(slug);
+        var body = {
+          slug: slug,
+          title: p ? p.title : slug,
+          description: p ? p.desc : '',
+          cover: p ? p.cover : '',
+          url: 'https://www.skaz-kray.ru/' + slug + '/'
+        };
+        var subj = emailSubject.value.trim();
+        if (subj) body.subject = subj;
+        return Object.assign(body, extra || {});
+      }
+
+      function showEmailDone(msg) {
+        errorBox.hidden = true;
+        doneBox.textContent = msg;
+        doneBox.hidden = false;
+        doneBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+
+      function showEmailError(msg) {
+        doneBox.hidden = true;
+        errorBox.textContent = msg;
+        errorBox.hidden = false;
+        errorBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+
+      function showEmailProgress(text) {
+        emailProgress.hidden = false;
+        emailProgress.textContent = text;
+      }
+
+      // 403 в e-mail блоке — почти всегда «вошёл редактором, а рассылка только для админа».
+      function emailErrorText(res) {
+        var msg = (res.data && res.data.error) || 'Не удалось выполнить действие.';
+        if (res.status === 403) msg += ' Нужны права администратора — войдите админом портала.';
+        return msg;
+      }
+
+      function authHeaders() {
+        var t = '';
+        try { t = window.sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
+        return t ? { Authorization: 'Bearer ' + t } : {};
+      }
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+        });
+      }
+
+      function api(url, opts) {
+        opts = opts || {};
+        opts.credentials = 'include';
+        opts.cache = 'no-store';
+        opts.headers = Object.assign({}, authHeaders(), opts.headers || {});
+        return fetch(url, opts).then(function (r) {
+          if (r.status === 401) {
+            window.location.replace('/poselenie/vhod/');
+            return Promise.reject({ auth: true });
+          }
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            return { status: r.status, ok: r.ok, data: d };
+          });
+        });
+      }
+
+      // ── Подписчики ───────────────────────────────────────────────────────
+      function loadEmailSubscribers() {
+        api('/api/email/subscribers').then(function (res) {
+          if (!res.ok) {
+            if (emailSubsLoading) emailSubsLoading.hidden = true;
+            emailSubsBox.innerHTML = '<p class="mod-empty">' + esc(res.data.error || 'Не удалось загрузить подписчиков.') + '</p>';
+            return;
+          }
+          var subs = res.data.subscribers || [];
+          var c = res.data.counts || {};
+          emailCounts.hidden = false;
+          emailCounts.textContent = 'Всего: ' + (c.total || 0) + ' · подписаны: ' + (c.subscribed || 0) + ' · отписаны: ' + (c.unsubscribed || 0);
+          if (!subs.length) {
+            emailSubsBox.innerHTML = '<p class="mod-empty">Адресов пока нет — импортируйте список выше.</p>';
+            return;
+          }
+          var rows = subs.map(function (s) {
+            var status = s.status === 'subscribed'
+              ? '<span style="color:#1b5e20">подписан</span>'
+              : '<span style="color:#8a8a8a">отписан</span>';
+            var last = s.lastSentAt ? new Date(s.lastSentAt).toLocaleDateString('ru-RU') : '—';
+            return '<tr>' +
+              '<td>' + esc(s.email) + (s.name ? ' <span class="mod-meta">(' + esc(s.name) + ')</span>' : '') + '</td>' +
+              '<td>' + status + '</td>' +
+              '<td>' + last + '</td>' +
+              '<td class="mod-cell-actions">' +
+                '<button class="res-btn res-btn--ghost" data-toggle="' + s.id + '">' + (s.status === 'subscribed' ? 'Отключить' : 'Включить') + '</button>' +
+                '<button class="res-btn res-btn--ghost" data-test="' + s.id + '">Тест</button>' +
+                '<button class="res-btn res-btn--ghost" data-delete="' + s.id + '">Удалить</button>' +
+              '</td></tr>';
+          }).join('');
+          emailSubsBox.innerHTML = '<div class="mod-table-wrap"><table class="mod-table">' +
+            '<thead><tr><th>Адрес</th><th>Статус</th><th>Последняя рассылка</th><th></th></tr></thead>' +
+            '<tbody>' + rows + '</tbody></table></div>';
+        }).catch(function (err) {
+          if (emailSubsLoading) emailSubsLoading.hidden = true;
+          if (!(err && err.auth)) emailSubsBox.innerHTML = '<p class="mod-empty">Ошибка загрузки списка.</p>';
+        });
+      }
+
+      emailSubsBox.addEventListener('click', function (e) {
+        var t = e.target;
+        if (!t || t.tagName !== 'BUTTON') return;
+        var id = Number(t.getAttribute('data-toggle') || t.getAttribute('data-test') || t.getAttribute('data-delete') || 0);
+        if (!id) return;
+        hideFlash();
+        if (t.hasAttribute('data-toggle')) {
+          api('/api/email/subscribers/' + id + '/toggle', { method: 'POST' }).then(function (res) {
+            if (!res.ok) { showEmailError(emailErrorText(res)); return; }
+            showEmailDone('Статус подписки изменён.');
+            loadEmailSubscribers();
+          }).catch(function () { showEmailError('Ошибка связи.'); });
+        } else if (t.hasAttribute('data-test')) {
+          var slug = emailPostSelect.value;
+          if (!slug) { showEmailError('Сначала выберите статью для рассылки.'); return; }
+          t.disabled = true;
+          api('/api/email/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(emailPayload(slug, { test: true, subscriberId: id }))
+          }).then(function (res) {
+            t.disabled = false;
+            if (!res.ok) { showEmailError(emailErrorText(res)); return; }
+            showEmailDone('Тестовое письмо отправлено на ' + (res.data.to || 'адрес') + '. Проверьте почту (включая «Спам»).');
+          }).catch(function () { t.disabled = false; showEmailError('Ошибка связи.'); });
+        } else if (t.hasAttribute('data-delete')) {
+          if (!window.confirm('Удалить адрес из списка? Действие необратимо.')) return;
+          api('/api/email/subscribers/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids: [id] })
+          }).then(function (res) {
+            if (!res.ok) { showEmailError(emailErrorText(res)); return; }
+            showEmailDone('Адрес удалён.');
+            loadEmailSubscribers();
+          }).catch(function () { showEmailError('Ошибка связи.'); });
+        }
+      });
+
+      emailImportForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        hideFlash();
+        var text = emailImportText.value.trim();
+        if (!text) { showEmailError('Вставьте список адресов.'); return; }
+        emailImportBtn.disabled = true;
+        api('/api/email/subscribers/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: text })
+        }).then(function (res) {
+          emailImportBtn.disabled = false;
+          if (!res.ok) { showEmailError(emailErrorText(res)); return; }
+          var msg = 'Импортировано: ' + (res.data.added || 0) + '. Пропущено дублей: ' + (res.data.skipped || 0) + '.';
+          if (res.data.invalid && res.data.invalid.length) {
+            msg += ' Не распознано строк: ' + res.data.invalid.length + (res.data.invalid.length <= 3 ? ' (' + res.data.invalid.join('; ') + ')' : '') + '.';
+          }
+          showEmailDone(msg);
+          emailImportText.value = '';
+          loadEmailSubscribers();
+        }).catch(function () { emailImportBtn.disabled = false; showEmailError('Ошибка связи.'); });
+      });
+
+      // Тест — на первый активный адрес из списка
+      emailTestBtn.addEventListener('click', function () {
+        hideFlash();
+        var slug = emailPostSelect.value;
+        if (!slug) { showEmailError('Сначала выберите статью.'); return; }
+        emailTestBtn.disabled = true;
+        api('/api/email/subscribers').then(function (res) {
+          var subs = (res.data && res.data.subscribers) || [];
+          var first = null;
+          for (var i = 0; i < subs.length; i++) if (subs[i].status === 'subscribed') { first = subs[i]; break; }
+          if (!first) {
+            emailTestBtn.disabled = false;
+            showEmailError('Нет активных подписчиков для теста — сначала импортируйте список.');
+            return;
+          }
+          return api('/api/email/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(emailPayload(slug, { test: true, subscriberId: first.id }))
+          }).then(function (r2) {
+            emailTestBtn.disabled = false;
+            if (!r2.ok) { showEmailError(emailErrorText(r2)); return; }
+            showEmailDone('Тестовое письмо отправлено на ' + (r2.data.to || first.email) + '. Проверьте почту (включая «Спам»).');
+          });
+        }).catch(function () { emailTestBtn.disabled = false; showEmailError('Ошибка связи.'); });
+      });
+
+      // Рассылка пачками: сервер за раз отправляет столько, сколько успевает
+      // за 24 с, и возвращает nextOffset/done. Повторяем, пока не done.
+      function emailSendBatch(body, totals, onFinally) {
+        api('/api/email/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        }).then(function (res) {
+          if (!res.ok) {
+            onFinally();
+            showEmailError(emailErrorText(res));
+            return;
+          }
+          var d = res.data || {};
+          totals.sent += Number(d.sent || 0);
+          totals.failed += Number(d.failed || 0);
+          totals.total = Number(d.total || totals.total);
+          if (d.errors && d.errors.length) totals.errors = (totals.errors || []).concat(d.errors);
+          showEmailProgress('Отправлено ' + totals.sent + ' из ' + totals.total + '…');
+          if (!d.done && Number(d.nextOffset) > Number(d.offset)) {
+            emailSendBatch(Object.assign({}, body, { offset: Number(d.nextOffset) }), totals, onFinally);
+            return;
+          }
+          onFinally();
+          var msg = 'E-mail рассылка: отправлено ' + totals.sent + ' из ' + totals.total + '.';
+          if (totals.failed) msg += ' Не доставлено: ' + totals.failed + '.';
+          if (totals.errors && totals.errors.length) {
+            msg += ' Причины: ' + totals.errors.slice(0, 5).map(function (er) {
+              return er.recipient + ' — ' + er.error;
+            }).join('; ') + '.';
+          }
+          showEmailDone(msg);
+          loadEmailSubscribers();
+        }).catch(function (err) {
+          onFinally();
+          if (!(err && err.auth)) {
+            var part = totals.sent ? ' Успели отправить ' + totals.sent + ' из ' + totals.total + '.' : '';
+            showEmailError('Ошибка связи при отправке.' + part);
+          }
+        });
+      }
+
+      emailSendBtn.addEventListener('click', function () {
+        hideFlash();
+        var slug = emailPostSelect.value;
+        if (!slug) { showEmailError('Сначала выберите статью.'); return; }
+        if (!window.confirm('Разослать анонс статьи всем активным подписчикам e-mail?\n\nПовторное нажатие после завершения создаст дубли — письма уходят сразу всем.')) return;
+        emailSendBtn.disabled = true;
+        emailSendBtn.textContent = 'Отправляем…';
+        emailSendBatch(emailPayload(slug, { offset: 0 }), { sent: 0, failed: 0, total: 0, errors: [] }, function () {
+          emailSendBtn.disabled = false;
+          emailSendBtn.textContent = 'Разослать подписчикам';
+          emailProgress.hidden = true;
+        });
+      });
+
+      // Проверить почту
+      emailHealthBtn.addEventListener('click', function () {
+        var btn = this;
+        hideFlash();
+        btn.disabled = true;
+        api('/api/email/health').then(function (res) {
+          btn.disabled = false;
+          var d = res.data || {};
+          if (d.ok) {
+            showEmailDone('Почтовый сервер отвечает: ' + (d.host || '') + ', ящик ' + (d.user || '') + '.');
+          } else {
+            showEmailError('Почта не работает: ' + (d.error || 'неизвестная ошибка') + ' (хост ' + (d.host || '—') + ').');
+          }
+        }).catch(function () { btn.disabled = false; showEmailError('Ошибка связи.'); });
+      });
+
+      // ── Журнал рассылок ─────────────────────────────────────────────────
+      function loadEmailBroadcasts() {
+        api('/api/email/broadcasts').then(function (res) {
+          if (!res.ok) {
+            if (emailBroadcastsLoading) emailBroadcastsLoading.hidden = true;
+            emailBroadcastsBox.innerHTML = '<p class="mod-empty">' + esc(res.data.error || 'Не удалось загрузить журнал.') + '</p>';
+            return;
+          }
+          var rows = (res.data.broadcasts || []).map(function (b) {
+            return '<tr>' +
+              '<td>' + esc(b.subject) + '</td>' +
+              '<td>' + (b.slug ? '<a href="https://www.skaz-kray.ru/' + b.slug + '/" target="_blank">' + esc(b.slug) + '</a>' : '—') + '</td>' +
+              '<td>' + (b.total || 0) + '</td>' +
+              '<td>' + (b.sent || 0) + '</td>' +
+              '<td>' + (b.failed || 0) + '</td>' +
+              '<td>' + new Date(b.createdAt).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</td>' +
+            '</tr>';
+          }).join('');
+          if (!rows) {
+            emailBroadcastsBox.innerHTML = '<p class="mod-empty">Рассылок пока нет.</p>';
+            return;
+          }
+          emailBroadcastsBox.innerHTML = '<div class="mod-table-wrap"><table class="mod-table">' +
+            '<thead><tr><th>Тема</th><th>Статья</th><th>Всего</th><th>Отправлено</th><th>Ошибок</th><th>Дата</th></tr></thead>' +
+            '<tbody>' + rows + '</tbody></table></div>';
+        }).catch(function (err) {
+          if (emailBroadcastsLoading) emailBroadcastsLoading.hidden = true;
+          if (!(err && err.auth)) emailBroadcastsBox.innerHTML = '<p class="mod-empty">Ошибка загрузки журнала.</p>';
+        });
+      }
+
+      // ── Старт ────────────────────────────────────────────────────────────
+      loadEmailSubscribers();
+      loadEmailBroadcasts();
+    })();
+  </script>
+
+  <style>
+    .mod { max-width: 56rem; padding-bottom: 3rem; }
+    .mod .app-head { display: flex; align-items: center; gap: 8px; padding: 1.25rem 4px 16px; }
+    .mod .app-logo { width: 48px; height: 48px; border-radius: 10px; flex: none; }
+    .mod .app-hello { display: flex; flex-direction: column; line-height: 1.2; }
+    .mod .app-hello b { font-family: var(--font-head); font-weight: 700; font-size: 20px; color: #036844; }
+    .mod .app-hello span { font-size: 13px; color: var(--muted); }
+    .mod-back { margin: .2rem 0 1rem; font-size: var(--step--1); display: flex; gap: 1rem; flex-wrap: wrap; }
+    .mod-nav { display: flex; gap: 1rem; }
+    .mod h1 { font-size: var(--step-2); margin: .2rem 0 .4rem; }
+    .mod-h2 { font-size: var(--step-1); margin: .2rem 0 .9rem; }
+    .mod-h3 { font-size: var(--step-0); margin: 1.4rem 0 .5rem; }
+    .app-status { color: var(--muted); font-size: var(--step-1); max-width: 70ch; }
+    .mod-card {
+      border: 1px solid var(--line); border-radius: var(--radius);
+      background: var(--ground-2); padding: 1rem 1.1rem; margin-top: 1rem;
+    }
+    .mod-card--wide { padding: 1.25rem 1.25rem; }
+    .mod-label { display: block; margin: .7rem 0 .2rem; font-weight: 700; font-size: var(--step--1); }
+    [hidden] { display: none !important; }
+    .mod-label select, .mod-label textarea, .mod-label input[type="text"], .mod-inline input[type="text"], .mod-inline select {
+      display: block; width: 100%; margin-top: .25rem;
+      padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 8px;
+      font: inherit; font-size: .92rem; background: #fff;
+    }
+    .mod-count { font-size: var(--step--1); color: var(--muted); margin: .2rem 0 .8rem; text-align: right; }
+    .mod-inline { display: flex; gap: .6rem; flex-wrap: wrap; align-items: flex-start; margin: .4rem 0 .8rem; }
+    .mod-inline input[type="text"], .mod-inline select { flex: 1; min-width: 200px; margin-top: 0; }
+    .mod-inline .res-btn { margin-top: 0; padding: .45rem 1rem; font-size: .9rem; }
+    .mod-checkbox { display: inline-flex; align-items: center; gap: .4rem; font-size: .92rem; font-weight: 600; }
+    .mod-table-wrap { overflow-x: auto; margin: .4rem 0 .8rem; }
+    .mod-table { border-spacing: 0; width: 100%; font-size: .8rem; }
+    .mod-table th, .mod-table td {
+      text-align: left; padding: .35rem .55rem; font-size: .8rem;
+      border: 1px solid var(--line); white-space: nowrap;
+    }
+    .mod-table th {
+      color: var(--muted); font-weight: 700; background: var(--ground-2);
+      text-transform: uppercase; letter-spacing: .02em;
+    }
+    .mod-table tbody tr:hover { background: rgba(0,135,87,.04); }
+    .mod-cell-actions { text-align: right; }
+    .mod-cell-actions .res-btn { margin-top: 0; padding: .2rem .7rem; font-size: .78rem; }
+    .mod-meta { font-size: var(--step--1); color: var(--muted); }
+    .mod-empty { color: var(--muted); font-style: italic; }
+    .res-flash--success { background: #e8f5e9; border: 1px solid #a5d6a7; color: #1b5e20; }
+    .res-flash--error { background: #fdeaea; border: 1px solid #ef9a9a; color: #c62828; }
+    .res-btn { background: #058857; color: #fff; border: none; border-radius: 8px; padding: .55rem 1.2rem; font: inherit; font-weight: 600; cursor: pointer; transition: background .15s; }
+    .res-btn:hover { background: #046d47; }
+    .res-btn:disabled { background: #9cc9af; cursor: not-allowed; }
+    .res-btn--ghost { background: #e8f5e9; color: #058857; }
+    .res-btn--ghost:hover { background: #d0efe0; }
+  </style>
+</Base>

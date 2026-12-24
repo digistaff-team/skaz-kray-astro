@@ -480,7 +480,15 @@ router.post('/send', requireAdmin, async (req: AuthRequest, res) => {
     const listId = Number(req.body?.listId ?? 0);
     const limitRaw = Number(req.body?.limit ?? DEFAULT_LIMIT);
     const limit = SEND_LIMITS.includes(limitRaw) ? limitRaw : DEFAULT_LIMIT;
+    // maxTotal — сколько писем всего за один запуск (суточная доза).
+    // Если задан, сервер сам обрывает рассылку на этом числе, даже если
+    // offset ещё не дошёл до конца списка. 0/не задан — без ограничения.
+    const maxTotalRaw = Number(req.body?.maxTotal ?? 0);
+    const maxTotal = Number.isFinite(maxTotalRaw) && maxTotalRaw > 0 ? maxTotalRaw : 0;
     const offset = Math.max(0, Number(req.body?.offset) || 0);
+    // Сколько писем уже отправлено в этом запуске (клиент передаёт при
+    // продолжении партий). Когда processed+already >= maxTotal — стоп.
+    const alreadySent = Math.max(0, Number(req.body?.alreadySent ?? 0) || 0);
 
     // force=true — игнорировать журнал и отправить повторно (осознанное
     // действие админа, например после правки текста письма).
@@ -537,6 +545,15 @@ router.post('/send', requireAdmin, async (req: AuthRequest, res) => {
     if (offset >= recipients.length) {
       return res.json({ sent: 0, failed: 0, bounced: 0, total: recipients.length, offset, nextOffset: recipients.length, done: true, limit, errors: [] });
     }
+    // Дневная доза уже исчерпана — дальше не идём.
+    if (maxTotal && alreadySent >= maxTotal) {
+      return res.json({
+        sent: 0, failed: 0, bounced: 0, total: recipients.length, offset,
+        nextOffset: offset, done: true, limit, errors: [],
+        stoppedByDaily: true,
+        message: `Дневной лимит исчерпан: отправлено ${alreadySent} из ${maxTotal}.`,
+      });
+    }
 
     // 24 с при maxDuration 30 с. Пауза 3–10 с задаёт темп; за один вызов
     // успевает уйти примерно 4–8 писем — остальные продолжит следующий offset.
@@ -545,8 +562,10 @@ router.post('/send', requireAdmin, async (req: AuthRequest, res) => {
     let failed = 0;
     let bounced = 0;
     let processed = 0;
+    // Сколько ещё писем осталось до дневной дозы.
+    const remainingDaily = maxTotal ? Math.max(0, maxTotal - alreadySent) : Infinity;
     const errors: Array<{ recipient: string; error: string }> = [];
-    while (processed < limit && offset + processed < recipients.length) {
+    while (processed < limit && processed < remainingDaily && offset + processed < recipients.length) {
       if (Date.now() >= deadline) break;
       const s = recipients[offset + processed];
       processed++;
@@ -586,12 +605,13 @@ router.post('/send', requireAdmin, async (req: AuthRequest, res) => {
         if (errors.length < 5) errors.push({ recipient: s.email, error: msg });
       }
       // Пауза после письма — только если ещё есть что отправлять в этом вызове.
-      const more = processed < limit && offset + processed < recipients.length && Date.now() < deadline;
+      const more = processed < limit && processed < remainingDaily && offset + processed < recipients.length && Date.now() < deadline;
       if (more) await new Promise((r) => setTimeout(r, 3000 + Math.floor(Math.random() * 7000)));
     }
 
     const nextOffset = offset + processed;
-    const done = nextOffset >= recipients.length;
+    const stoppedByDaily = maxTotal > 0 && alreadySent + processed >= maxTotal && nextOffset < recipients.length;
+    const done = nextOffset >= recipients.length || stoppedByDaily;
 
     // Журнал — одна запись на партию с итогом, когда дошли до конца списка.
     if (done) {
@@ -609,9 +629,13 @@ router.post('/send', requireAdmin, async (req: AuthRequest, res) => {
       offset,
       nextOffset,
       done,
+      stoppedByDaily,
       limit,
+      maxTotal,
       errors,
-      message: 'E-mail рассылка: отправлено ' + sent + ' из ' + recipients.length + (done ? '.' : ', продолжение нужно.'),
+      message: stoppedByDaily
+        ? `Отправлено ${sent} писем — дневной лимит ${maxTotal} достигнут. Продолжите завтра: те же настройки, оставшиеся получатели не повторятся.`
+        : 'E-mail рассылка: отправлено ' + sent + ' из ' + recipients.length + (done ? '.' : ', продолжение нужно.'),
     });
   } catch (err) {
     console.error('Newsletter send:', err);

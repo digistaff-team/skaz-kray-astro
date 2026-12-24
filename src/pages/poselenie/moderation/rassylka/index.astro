@@ -140,8 +140,22 @@ const postList = posts
           ))}
         </select>
       </label>
+      <label class="mod-label">Всего за сегодня (0 — весь список)
+        <select id="emailDailySelect">
+          <option value="0">— без дневного лимита (весь список) —</option>
+          <option value="10">10 писем</option>
+          <option value="20" selected>20 писем</option>
+          <option value="30">30 писем</option>
+          <option value="50">50 писем</option>
+          <option value="100">100 писем</option>
+          <option value="200">200 писем</option>
+        </select>
+      </label>
       <p class="mod-meta" style="margin:.1rem 0 .5rem">
-        Между письмами случайная пауза 3–10 с — щадящий темп для почтовика. За один запуск уходит не больше выбранного лимита.
+        Между письмами случайная пауза 3–10 с — щадящий темп для почтовика.
+        «Писем за один запуск» — сколько уходит за один заход; «Всего за сегодня» — суммарная дневная доза:
+        рассылка остановится на ней, даже если в списке остались адреса. На следующий день нажмите «Разослать»
+        с теми же настройками — уже получившие письмо не повторятся, уйдут следующие.
       </p>
       <div class="mod-inline">
         <button class="res-btn" type="button" id="emailTestBtn">Отправить тест себе</button>
@@ -792,6 +806,7 @@ const postList = posts
       var emailSubject = document.getElementById('emailSubject');
       var emailListSelect = document.getElementById('emailListSelect');
       var emailLimitSelect = document.getElementById('emailLimitSelect');
+      var emailDailySelect = document.getElementById('emailDailySelect');
       var emailTestBtn = document.getElementById('emailTestBtn');
       var emailSendBtn = document.getElementById('emailSendBtn');
       var emailProgress = document.getElementById('emailProgress');
@@ -838,6 +853,8 @@ const postList = posts
         if (listId) body.listId = listId;
         var lim = Number(emailLimitSelect ? emailLimitSelect.value : 0);
         if (lim) body.limit = lim;
+        var daily = Number(emailDailySelect ? emailDailySelect.value : 0);
+        if (daily) body.maxTotal = daily;
         return Object.assign(body, extra || {});
       }
 
@@ -999,13 +1016,23 @@ const postList = posts
           totals.bounced = (totals.bounced || 0) + Number(d.bounced || 0);
           totals.total = Number(d.total || totals.total);
           totals.skipped = Number(d.skipped || totals.skipped || 0);
+          totals.already = (totals.already || 0) + Number(d.sent || 0);
           if (d.errors && d.errors.length) totals.errors = (totals.errors || []).concat(d.errors);
-          showEmailProgress('Отправлено ' + totals.sent + ' из ' + totals.total + (totals.bounced ? ', недоставлено (адрес удалён): ' + totals.bounced : '') + '…');
-          if (!d.done && Number(d.nextOffset) > Number(d.offset)) {
-            emailSendBatch(Object.assign({}, body, { offset: Number(d.nextOffset) }), totals, onFinally);
+          var dailyNote = d.maxTotal ? ' (дневная доза ' + totals.already + ' из ' + d.maxTotal + ')' : '';
+          showEmailProgress('Отправлено ' + totals.sent + ' из ' + totals.total + dailyNote + (totals.bounced ? ', недоставлено (адрес удалён): ' + totals.bounced : '') + '…');
+          // Днём идём дальше, пока не упёрлись в дневную дозу (сервер сам
+          // вернёт stoppedByDaily) и пока не дошли до конца списка.
+          if (!d.done && Number(d.nextOffset) > Number(d.offset) && !d.stoppedByDaily) {
+            emailSendBatch(Object.assign({}, body, { offset: Number(d.nextOffset), alreadySent: totals.already }), totals, onFinally);
             return;
           }
           onFinally();
+          if (d.stoppedByDaily) {
+            showDone('Отправлено ' + totals.sent + ' писем — дневная доза ' + (d.maxTotal || '') + ' достигнута.\nЗавтра нажмите «Разослать» с теми же настройками: уже получившие письмо не повторятся, уйдут следующие.');
+            loadEmailSubscribers();
+            loadEmailLists();
+            return;
+          }
           var msg = 'E-mail рассылка: отправлено ' + totals.sent + ' из ' + totals.total + '.';
           if (totals.skipped) msg += ' Пропущено (уже получали эту статью): ' + totals.skipped + '.';          if (totals.bounced) msg += ' Недоставлено (адрес не существует, помечены): ' + totals.bounced + '.';
           if (totals.failed - (totals.bounced || 0) > 0) msg += ' Временные ошибки: ' + (totals.failed - (totals.bounced || 0)) + '.';
@@ -1035,9 +1062,11 @@ const postList = posts
           ? (emailListSelect.options[emailListSelect.selectedIndex] || {}).textContent || 'выбранный список'
           : 'все активные подписчики';
         var lim = Number(emailLimitSelect ? emailLimitSelect.value : 20) || 20;
+        var daily = Number(emailDailySelect ? emailDailySelect.value : 0);
         // Дубли исключает сервер: адрес, которому эта статья уже уходила,
         // в выборку не попадает (email_sent_logs).
-        if (!window.confirm('Разослать анонс статьи? Получатели: ' + listName + '.\nЛимит за запуск: ' + lim + ' писем, пауза 3–10 с.\n\nТем, кто уже получал эту статью, письма не отправятся.')) return;
+        var dailyText = daily ? '\nДневная доза: ' + daily + ' писем за сегодня.' : '\nДневного лимита нет — уйдёт весь список.';
+        if (!window.confirm('Разослать анонс статьи? Получатели: ' + listName + '.\nПисем за запуск: ' + lim + ', пауза 3–10 с.' + dailyText + '\n\nТем, кто уже получал эту статью, письма не отправятся.')) return;
         emailSendBtn.disabled = true;
         emailSendBtn.textContent = 'Отправляем…';
         emailSendBatch(emailPayload(slug, { offset: 0 }), { sent: 0, failed: 0, bounced: 0, total: 0, errors: [] }, function () {

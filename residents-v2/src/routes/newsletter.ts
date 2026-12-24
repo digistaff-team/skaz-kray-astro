@@ -482,12 +482,21 @@ router.post('/send', requireAdmin, async (req: AuthRequest, res) => {
     const limit = SEND_LIMITS.includes(limitRaw) ? limitRaw : DEFAULT_LIMIT;
     const offset = Math.max(0, Number(req.body?.offset) || 0);
 
+    // force=true — игнорировать журнал и отправить повторно (осознанное
+    // действие админа, например после правки текста письма).
+    const force = req.body?.force === true || req.body?.force === 'true';
+
     // Если выбран список — берём только его участников (имя участника
     // переопределяет имя подписчика). Иначе — все активные подписчики.
+    // protect: исключает тех, кому эта статья уже уходила (см. EmailSentLog).
     let recipients: Array<{ id: number; email: string; token: string; name: string }>;
     if (listId) {
       const members = await db.emailListMember.findMany({
-        where: { listId, subscriber: { status: 'subscribed' } },
+        where: {
+          listId,
+          subscriber: { status: 'subscribed' },
+          ...(force ? {} : { subscriber: { sentLogs: { none: { slug } } } }),
+        },
         include: { subscriber: true },
         orderBy: { subscriberId: 'asc' },
       });
@@ -499,14 +508,32 @@ router.post('/send', requireAdmin, async (req: AuthRequest, res) => {
       }));
     } else {
       const subs = await db.emailSubscriber.findMany({
-        where: { status: 'subscribed' },
+        where: {
+          status: 'subscribed',
+          ...(force ? {} : { sentLogs: { none: { slug } } }),
+        },
         orderBy: { id: 'asc' },
         select: { id: true, email: true, token: true, name: true },
       });
       recipients = subs;
     }
 
-    if (!recipients.length) return res.status(400).json({ error: 'Нет подписчиков с активной подпиской.' });
+    // Сколько адресов отсеяно журналом: их уже получали эту статью.
+    const allSubscribed = await db.emailSubscriber.count({
+      where: listId
+        ? { status: 'subscribed', listMembers: { some: { listId } } }
+        : { status: 'subscribed' },
+    });
+    const skippedByLog = Math.max(0, allSubscribed - recipients.length);
+
+    if (!recipients.length) {
+      return res.status(400).json({
+        error: force
+          ? 'Нет адресов для отправки.'
+          : 'Все получатели уже получили эту статью. Повторная отправка возможна только с флагом force.',
+        skipped: skippedByLog,
+      });
+    }
     if (offset >= recipients.length) {
       return res.json({ sent: 0, failed: 0, bounced: 0, total: recipients.length, offset, nextOffset: recipients.length, done: true, limit, errors: [] });
     }
@@ -533,9 +560,16 @@ router.post('/send', requireAdmin, async (req: AuthRequest, res) => {
           headers: { 'List-Unsubscribe': `<${unsub}>` },
         });
         sent++;
-        await db.emailSubscriber
-          .update({ where: { id: s.id }, data: { lastSentAt: new Date() } })
-          .catch(() => {});
+        // Журнал отправки + lastSentAt: пара (адрес, статья) больше не
+        // пройдёт отбор — защита от дублей при повторном запуске.
+        await db.$transaction([
+          db.emailSubscriber.update({ where: { id: s.id }, data: { lastSentAt: new Date() } }),
+          db.emailSentLog.upsert({
+            where: { subscriberId_slug: { subscriberId: s.id, slug } },
+            create: { subscriberId: s.id, slug },
+            update: { sentAt: new Date() },
+          }),
+        ]).catch(() => {});
       } catch (e) {
         failed++;
         const msg = e instanceof Error ? e.message : String(e);
@@ -570,6 +604,7 @@ router.post('/send', requireAdmin, async (req: AuthRequest, res) => {
       sent,
       failed,
       bounced,
+      skipped: skippedByLog,
       total: recipients.length,
       offset,
       nextOffset,

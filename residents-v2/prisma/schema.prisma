@@ -648,9 +648,26 @@ model EmailSubscriber {
   lastSentAt DateTime? @map("last_sent_at") @db.Timestamptz
 
   listMembers EmailListMember[]
+  sentLogs    EmailSentLog[]
 
   @@index([status])
   @@map("email_subscribers")
+}
+
+// Защита от дублей: какие статьи уже уходили каждому адресу. Пара
+// (subscriberId, slug) уникальна — повторная рассылка той же статьи тому же
+// адресату невозможна, даже если админ нажмёт «Разослать» дважды.
+model EmailSentLog {
+  id           Int      @id @default(autoincrement())
+  subscriberId Int      @map("subscriber_id")
+  slug         String   @db.VarChar(200)
+  sentAt       DateTime @default(now()) @map("sent_at")
+
+  subscriber EmailSubscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriberId, slug])
+  @@index([slug])
+  @@map("email_sent_logs")
 }
 
 // Именованные списки рассылки: подмножества email_subscribers с именами.

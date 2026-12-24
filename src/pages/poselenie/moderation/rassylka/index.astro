@@ -986,6 +986,10 @@ const postList = posts
         }).then(function (res) {
           if (!res.ok) {
             onFinally();
+            if (res.status === 400 && /уже получили/i.test(res.data.error || '')) {
+              showDone('Рассылка не нужна: все получатели уже получили эту статью.');
+              return;
+            }
             showError(res.data.error || 'Не удалось отправить рассылку.');
             return;
           }
@@ -994,6 +998,7 @@ const postList = posts
           totals.failed += Number(d.failed || 0);
           totals.bounced = (totals.bounced || 0) + Number(d.bounced || 0);
           totals.total = Number(d.total || totals.total);
+          totals.skipped = Number(d.skipped || totals.skipped || 0);
           if (d.errors && d.errors.length) totals.errors = (totals.errors || []).concat(d.errors);
           showEmailProgress('Отправлено ' + totals.sent + ' из ' + totals.total + (totals.bounced ? ', недоставлено (адрес удалён): ' + totals.bounced : '') + '…');
           if (!d.done && Number(d.nextOffset) > Number(d.offset)) {
@@ -1002,7 +1007,7 @@ const postList = posts
           }
           onFinally();
           var msg = 'E-mail рассылка: отправлено ' + totals.sent + ' из ' + totals.total + '.';
-          if (totals.bounced) msg += ' Недоставлено (адрес не существует, помечены): ' + totals.bounced + '.';
+          if (totals.skipped) msg += ' Пропущено (уже получали эту статью): ' + totals.skipped + '.';          if (totals.bounced) msg += ' Недоставлено (адрес не существует, помечены): ' + totals.bounced + '.';
           if (totals.failed - (totals.bounced || 0) > 0) msg += ' Временные ошибки: ' + (totals.failed - (totals.bounced || 0)) + '.';
           if (totals.errors && totals.errors.length) {
             msg += ' Причины: ' + totals.errors.slice(0, 5).map(function (er) {
@@ -1030,7 +1035,9 @@ const postList = posts
           ? (emailListSelect.options[emailListSelect.selectedIndex] || {}).textContent || 'выбранный список'
           : 'все активные подписчики';
         var lim = Number(emailLimitSelect ? emailLimitSelect.value : 20) || 20;
-        if (!window.confirm('Разослать анонс статьи? Получатели: ' + listName + '.\nЛимит за запуск: ' + lim + ' писем, пауза 3–10 с.\n\nПовторное нажатие после завершения создаст дубли — письма уходят сразу всем.')) return;
+        // Дубли исключает сервер: адрес, которому эта статья уже уходила,
+        // в выборку не попадает (email_sent_logs).
+        if (!window.confirm('Разослать анонс статьи? Получатели: ' + listName + '.\nЛимит за запуск: ' + lim + ' писем, пауза 3–10 с.\n\nТем, кто уже получал эту статью, письма не отправятся.')) return;
         emailSendBtn.disabled = true;
         emailSendBtn.textContent = 'Отправляем…';
         emailSendBatch(emailPayload(slug, { offset: 0 }), { sent: 0, failed: 0, bounced: 0, total: 0, errors: [] }, function () {

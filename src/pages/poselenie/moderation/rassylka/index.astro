@@ -801,7 +801,7 @@ const postList = posts
                 '<button class="res-btn res-btn--ghost" data-delete="' + s.id + '">Удалить</button>' +
               '</td></tr>';
           }).join('');
-          emailSubsBox.innerHTML = '<div class="mod-table-wrap"><table class="mod-table">' +
+          emailSubsBox.innerHTML = '<div class="mod-table-wrap"><table class="mod-table email-table">' +
             '<thead><tr><th>Адрес</th><th>Статус</th><th>Последняя рассылка</th><th></th></tr></thead>' +
             '<tbody>' + rows + '</tbody></table></div>';
         }).catch(function (err) {
@@ -1037,6 +1037,14 @@ const postList = posts
     .mod-table tbody tr:hover { background: rgba(0,135,87,.04); }
     .mod-cell-actions { text-align: right; }
     .mod-cell-actions .res-btn { margin-top: 0; padding: .2rem .7rem; font-size: .78rem; }
+    /* Таблица e-mail подписчиков: компактнее остальных — её может быть много
+       строк, поэтому мелкий шрифт, мелкие кнопки в одну строку и узкие отступы. */
+    .email-table { font-size: .72rem; }
+    .email-table th, .email-table td { padding: .18rem .4rem; font-size: .72rem; }
+    .email-table .mod-cell-actions { white-space: nowrap; }
+    .email-table .mod-cell-actions .res-btn {
+      margin: 0 0 0 .25rem; padding: .12rem .45rem; font-size: .68rem; line-height: 1.4;
+    }
     .list-row {
       display: flex; align-items: center; justify-content: space-between; gap: 1rem;
       padding: .55rem 0; border-bottom: 1px solid rgba(0,0,0,.07);

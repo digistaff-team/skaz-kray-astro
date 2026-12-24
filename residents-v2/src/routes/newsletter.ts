@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import crypto from 'crypto';
+import dns from 'dns';
 import { requireAuth, requireEditor, requireAdmin, AuthRequest } from '../middleware/auth';
 import { db } from '../lib/db';
 import { sendMailHtml } from '../lib/mailer';
@@ -8,6 +9,9 @@ import { sendMailHtml } from '../lib/mailer';
  * E-mail рассылка анонсов статей — отдельная подсистема от Telegram-рассылки
  * (/api/moderation/broadcast). Адресаты лежат в email_subscribers, их список
  * может не совпадать с families: письма получают и те, кто не заводил аккаунт.
+ *
+ * Списки (email_lists) — именованные подмножества адресов; имя участника в
+ * списке переопределяет общее имя подписчика и попадает в приветствие письма.
  *
  * Отправка идёт пачками, как и в Telegram: один serverless-вызов укладывается
  * в бюджет времени, клиент повторяет запрос с offset, пока done=false.
@@ -39,6 +43,11 @@ router.use(requireAuth);
 router.use(requireEditor);
 
 const SITE = (process.env.BASE_URL || 'https://skaz-kray.ru').replace(/\/+$/, '');
+const MAIL_DOMAIN = String(process.env.SMTP_FROM || process.env.SMTP_USER || '').split('@')[1] || 'skaz-kray.ru';
+
+/** Разрешённые значения лимита писем за один запуск (выбор в админке). */
+const SEND_LIMITS = [10, 20, 30, 40, 50, 100, 200];
+const DEFAULT_LIMIT = 20;
 
 /** 32 hex-символа — токен отписки в ссылке письма. */
 function newToken(): string {
@@ -77,13 +86,28 @@ function parseAddressLine(line: string): { email: string; name: string } | null 
   return { email, name: '' };
 }
 
-/** Простой HTML письма: заголовок, анонс, кнопка «Читать на сайте», отписка. */
+/** Обращение по имени: «Привет, Оля!» или нейтральное, если имя неизвестно. */
+function greetingHtml(name: string): string {
+  const n = String(name || '').trim();
+  if (!n) return '';
+  const esc = (s: string) =>
+    String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return `<tr><td style="font-size:17px;line-height:1.55;padding-bottom:10px">Здравствуйте, ${esc(n)}!</td></tr>`;
+}
+
+function greetingText(name: string): string {
+  const n = String(name || '').trim();
+  return n ? `Здравствуйте, ${n}!\n\n` : '';
+}
+
+/** Простой HTML письма: приветствие, заголовок, анонс, кнопка «Читать на сайте», отписка. */
 function letterHtml(opts: {
   title: string;
   description: string;
   url: string;
   cover: string;
   unsubscribeUrl: string;
+  name?: string;
 }): string {
   const esc = (s: string) =>
     String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -98,6 +122,7 @@ function letterHtml(opts: {
 <tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#ffffff;border-radius:14px;padding:28px">
 <tr><td style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#7a8a7f;padding-bottom:14px">Сказочный Край</td></tr>
+${greetingHtml(opts.name || '')}
 ${cover}
 <tr><td style="font-size:26px;line-height:1.25;font-weight:700;padding-bottom:12px">${esc(opts.title)}</td></tr>
 <tr><td style="font-size:17px;line-height:1.55;padding-bottom:22px">${esc(opts.description)}</td></tr>
@@ -109,13 +134,13 @@ ${cover}
 }
 
 /** Текстовая альтернатива письма (без HTML-разметки). */
-function letterText(opts: { title: string; description: string; url: string; unsubscribeUrl: string }): string {
+function letterText(opts: { title: string; description: string; url: string; unsubscribeUrl: string; name?: string }): string {
   return [
     'Сказочный Край',
     '',
     opts.title,
     '',
-    opts.description,
+    greetingText(opts.name || '') + opts.description,
     '',
     `Читать на сайте: ${opts.url}`,
     '',
@@ -128,22 +153,205 @@ function unsubscribeUrl(token: string): string {
   return `${SITE}/email-otpiska/?t=${encodeURIComponent(token)}`;
 }
 
-// ---------- Публичная отписка (без авторизации) ----------
+/**
+ * Hard bounce: адреса больше нет (5xx: user unknown, mailbox not found,
+ * no such user, domain not found). Такие адреса помечаем 'bounced' и больше
+ * писем не шлём — иначе растёт спам-скор и провайдер режет домен.
+ */
+function isHardBounce(err: unknown): boolean {
+  const text = String(err instanceof Error ? err.message : err || '');
+  const code = (err as any)?.responseCode;
+  if (code === 550 || code === 551 || code === 552 || code === 553 || code === 554) return true;
+  return /user unknown|unknown user|mailbox not found|no such user|no such host|does not exist|recipient rejected|address rejected|invalid recipient|5\.1\.1|5\.1\.0|5\.5\.0|5\.4\.1/i.test(text);
+}
 
+/** Soft bounce: временная ошибка — адрес не трогаем, просто считаем failed. */
+function isSoftBounce(err: unknown): boolean {
+  return !isHardBounce(err);
+}
+
+// ======================= СПИСКИ РАССЫЛКИ =======================
+
+// GET /api/newsletter/lists — все списки с числом участников.
+router.get('/lists', requireAdmin, async (_req: AuthRequest, res) => {
+  try {
+    const lists = await db.emailList.findMany({
+      orderBy: { id: 'asc' },
+      include: { _count: { select: { members: true } } },
+    });
+    res.json({
+      lists: lists.map((l) => ({
+        id: l.id, name: l.name, createdAt: l.createdAt.toISOString(), count: l._count.members,
+      })),
+    });
+  } catch (err) {
+    console.error('Newsletter lists:', err);
+    res.status(500).json({ error: 'Ошибка' });
+  }
+});
+
+// POST /api/newsletter/lists {name} — создать список.
+router.post('/lists', requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const name = String(req.body?.name ?? '').trim().slice(0, 120);
+    if (!name) return res.status(400).json({ error: 'Введите название списка.' });
+    const list = await db.emailList.create({ data: { name } });
+    res.json({ id: list.id, name: list.name });
+  } catch (err) {
+    console.error('Newsletter create list:', err);
+    res.status(500).json({ error: 'Ошибка' });
+  }
+});
+
+// POST /api/newsletter/lists/:id/rename {name}
+router.post('/lists/:id/rename', requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    const name = String(req.body?.name ?? '').trim().slice(0, 120);
+    if (!id || !name) return res.status(400).json({ error: 'Проверьте название.' });
+    const list = await db.emailList.update({ where: { id }, data: { name } });
+    res.json({ id: list.id, name: list.name });
+  } catch (err) {
+    console.error('Newsletter rename list:', err);
+    res.status(500).json({ error: 'Ошибка' });
+  }
+});
+
+// POST /api/newsletter/lists/:id/delete — удалить список (участники-адреса остаются).
+router.post('/lists/:id/delete', requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) return res.status(400).json({ error: 'Не указан список.' });
+    await db.emailList.delete({ where: { id } }).catch(() => null);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Newsletter delete list:', err);
+    res.status(500).json({ error: 'Ошибка' });
+  }
+});
+
+// GET /api/newsletter/lists/:id — участники списка.
+router.get('/lists/:id', requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    const list = id
+      ? await db.emailList.findUnique({
+          where: { id },
+          include: { members: { include: { subscriber: true }, orderBy: { addedAt: 'asc' } } },
+        })
+      : null;
+    if (!list) return res.status(404).json({ error: 'Список не найден.' });
+    res.json({
+      id: list.id,
+      name: list.name,
+      members: list.members.map((m) => ({
+        subscriberId: m.subscriberId,
+        email: m.subscriber.email,
+        name: m.name || m.subscriber.name || '',
+        status: m.subscriber.status,
+      })),
+    });
+  } catch (err) {
+    console.error('Newsletter list:', err);
+    res.status(500).json({ error: 'Ошибка' });
+  }
+});
+
+// POST /api/newsletter/lists/:id/members {text} — добавить адреса в список.
+// Текст — как в импорте: «email», «Имя <email>», «email, Имя».
+// Имя из строки сохраняется в участнике списка (переопределяет имя подписчика).
+router.post('/lists/:id/members', requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const listId = Number(req.params.id);
+    const list = listId ? await db.emailList.findUnique({ where: { id: listId } }) : null;
+    if (!list) return res.status(404).json({ error: 'Список не найден.' });
+    const text = String(req.body?.text ?? '');
+    const out = { added: 0, skipped: 0, invalid: [] as string[] };
+    const seen = new Set<string>();
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const a = parseAddressLine(line);
+      if (!a) {
+        out.invalid.push(line.trim().slice(0, 80));
+        continue;
+      }
+      if (seen.has(a.email)) {
+        out.skipped++;
+        continue;
+      }
+      seen.add(a.email);
+      let sub = await db.emailSubscriber.findUnique({ where: { email: a.email } });
+      if (!sub) {
+        sub = await db.emailSubscriber.create({
+          data: { email: a.email, name: a.name.slice(0, 160), token: newToken(), source: 'list' },
+        });
+      } else if (a.name && !sub.name) {
+        await db.emailSubscriber.update({ where: { id: sub.id }, data: { name: a.name.slice(0, 160) } });
+      }
+      const exists = await db.emailListMember.findUnique({
+        where: { listId_subscriberId: { listId, subscriberId: sub.id } },
+      });
+      if (exists) {
+        if (a.name && !exists.name) {
+          await db.emailListMember.update({
+            where: { listId_subscriberId: { listId, subscriberId: sub.id } },
+            data: { name: a.name.slice(0, 160) },
+          });
+        }
+        out.skipped++;
+        continue;
+      }
+      await db.emailListMember.create({
+        data: { listId, subscriberId: sub.id, name: a.name.slice(0, 160) },
+      });
+      out.added++;
+    }
+    res.json(out);
+  } catch (err) {
+    console.error('Newsletter add list members:', err);
+    res.status(500).json({ error: 'Ошибка' });
+  }
+});
+
+// POST /api/newsletter/lists/:id/members/:subscriberId/remove — убрать адрес из списка.
+router.post('/lists/:id/members/:subscriberId/remove', requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const listId = Number(req.params.id);
+    const subscriberId = Number(req.params.subscriberId);
+    await db.emailListMember
+      .delete({ where: { listId_subscriberId: { listId, subscriberId } } })
+      .catch(() => null);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Newsletter remove list member:', err);
+    res.status(500).json({ error: 'Ошибка' });
+  }
+});
+
+// ======================= ПОДПИСЧИКИ =======================
 
 // GET /api/newsletter/subscribers — список подписчиков и сводка.
 router.get('/subscribers', requireAdmin, async (_req: AuthRequest, res) => {
   try {
     const subs = await db.emailSubscriber.findMany({
       orderBy: { id: 'asc' },
-      select: { id: true, email: true, name: true, status: true, source: true, createdAt: true, lastSentAt: true },
+      select: {
+        id: true, email: true, name: true, status: true, source: true,
+        createdAt: true, lastSentAt: true, bounceReason: true, bounceAt: true,
+      },
     });
     res.json({
-      subscribers: subs.map((s) => ({ ...s, createdAt: s.createdAt.toISOString(), lastSentAt: s.lastSentAt ? s.lastSentAt.toISOString() : null })),
+      subscribers: subs.map((s) => ({
+        ...s,
+        createdAt: s.createdAt.toISOString(),
+        lastSentAt: s.lastSentAt ? s.lastSentAt.toISOString() : null,
+        bounceAt: s.bounceAt ? s.bounceAt.toISOString() : null,
+      })),
       counts: {
         total: subs.length,
         subscribed: subs.filter((s) => s.status === 'subscribed').length,
         unsubscribed: subs.filter((s) => s.status === 'unsubscribed').length,
+        bounced: subs.filter((s) => s.status === 'bounced').length,
       },
     });
   } catch (err) {
@@ -201,7 +409,7 @@ router.post('/subscribers/:id/toggle', requireAdmin, async (req: AuthRequest, re
     const sub = id ? await db.emailSubscriber.findUnique({ where: { id } }) : null;
     if (!sub) return res.status(404).json({ error: 'Подписчик не найден.' });
     const next =
-      typeof req.body?.status === 'string' && ['subscribed', 'unsubscribed'].includes(req.body.status)
+      typeof req.body?.status === 'string' && ['subscribed', 'unsubscribed', 'bounced'].includes(req.body.status)
         ? req.body.status
         : sub.status === 'subscribed'
           ? 'unsubscribed'
@@ -227,14 +435,15 @@ router.post('/subscribers/delete', requireAdmin, async (req: AuthRequest, res) =
   }
 });
 
-// POST /api/newsletter/send {slug, title, description?, subject?, url?, cover?, offset?, test?}
+// ======================= РАССЫЛКА =======================
+
+// POST /api/newsletter/send
+//  {slug, title, description?, subject?, url?, cover?, listId?, limit?, offset?, test?, subscriberId?}
 //
-// Анонс статьи: заголовок, описание, ссылка и обложка. Пачками, как Telegram:
-// deadline 24 с, клиент повторяет с offset. С test: true — письмо уходит
-// только одному адресу из поля to (проверка шаблона до рассылки по списку).
-//
-    // Метаданные статьи приходят с клиента: файлы контента живут в корне
-    // репозитория Astro и в сборку residents-v2 не попадают.
+// Анонс статьи: заголовок, описание, ссылка и обложка. Пачками: один вызов
+// отправляет не больше limit писем (по выбору админа 10..200) и укладывается
+// в 24 с. Между письмами случайная пауза 3–10 с — «человеческий» темп, чтобы
+// почтовик не принял залп за спам-бот. С test: true — письмо одному адресу.
 router.post('/send', requireAdmin, async (req: AuthRequest, res) => {
   try {
     const slug = String(req.body?.slug ?? '').trim();
@@ -258,8 +467,8 @@ router.post('/send', requireAdmin, async (req: AuthRequest, res) => {
         await sendMailHtml({
           to: sub.email,
           subject: `[тест] ${subject}`,
-          html: letterHtml({ title, description, url, cover: coverAbs, unsubscribeUrl: unsub }),
-          text: letterText({ title, description, url, unsubscribeUrl: unsub }),
+          html: letterHtml({ title, description, url, cover: coverAbs, unsubscribeUrl: unsub, name: sub.name }),
+          text: letterText({ title, description, url, unsubscribeUrl: unsub, name: sub.name }),
           headers: { 'List-Unsubscribe': `<${unsub}>` },
         });
         return res.json({ ok: true, test: true, to: sub.email });
@@ -268,65 +477,106 @@ router.post('/send', requireAdmin, async (req: AuthRequest, res) => {
       }
     }
 
+    const listId = Number(req.body?.listId ?? 0);
+    const limitRaw = Number(req.body?.limit ?? DEFAULT_LIMIT);
+    const limit = SEND_LIMITS.includes(limitRaw) ? limitRaw : DEFAULT_LIMIT;
     const offset = Math.max(0, Number(req.body?.offset) || 0);
-    const subs = await db.emailSubscriber.findMany({
-      where: { status: 'subscribed' },
-      orderBy: { id: 'asc' },
-      select: { id: true, email: true, token: true },
-    });
-    if (!subs.length) return res.status(400).json({ error: 'Нет подписчиков с активной подпиской.' });
-    if (offset >= subs.length) {
-      return res.json({ sent: 0, failed: 0, total: subs.length, offset, nextOffset: subs.length, done: true, errors: [] });
+
+    // Если выбран список — берём только его участников (имя участника
+    // переопределяет имя подписчика). Иначе — все активные подписчики.
+    let recipients: Array<{ id: number; email: string; token: string; name: string }>;
+    if (listId) {
+      const members = await db.emailListMember.findMany({
+        where: { listId, subscriber: { status: 'subscribed' } },
+        include: { subscriber: true },
+        orderBy: { subscriberId: 'asc' },
+      });
+      recipients = members.map((m) => ({
+        id: m.subscriberId,
+        email: m.subscriber.email,
+        token: m.subscriber.token,
+        name: m.name || m.subscriber.name || '',
+      }));
+    } else {
+      const subs = await db.emailSubscriber.findMany({
+        where: { status: 'subscribed' },
+        orderBy: { id: 'asc' },
+        select: { id: true, email: true, token: true, name: true },
+      });
+      recipients = subs;
     }
 
-    // 24 с при maxDuration 30 с; SMTP-письмо ~0.3–0.5 с, пауза 50 мс держит
-    // темп ниже лимитов почтовика и не даёт упереться в релез-лимиты провайдера.
+    if (!recipients.length) return res.status(400).json({ error: 'Нет подписчиков с активной подпиской.' });
+    if (offset >= recipients.length) {
+      return res.json({ sent: 0, failed: 0, bounced: 0, total: recipients.length, offset, nextOffset: recipients.length, done: true, limit, errors: [] });
+    }
+
+    // 24 с при maxDuration 30 с. Пауза 3–10 с задаёт темп; за один вызов
+    // успевает уйти примерно 4–8 писем — остальные продолжит следующий offset.
     const deadline = Date.now() + 24000;
     let sent = 0;
     let failed = 0;
+    let bounced = 0;
     let processed = 0;
     const errors: Array<{ recipient: string; error: string }> = [];
-    for (let i = offset; i < subs.length; i++) {
+    while (processed < limit && offset + processed < recipients.length) {
       if (Date.now() >= deadline) break;
-      const s = subs[i];
+      const s = recipients[offset + processed];
       processed++;
       try {
         const unsub = unsubscribeUrl(s.token);
         await sendMailHtml({
           to: s.email,
           subject,
-          html: letterHtml({ title, description, url, cover: coverAbs, unsubscribeUrl: unsub }),
-          text: letterText({ title, description, url, unsubscribeUrl: unsub }),
+          html: letterHtml({ title, description, url, cover: coverAbs, unsubscribeUrl: unsub, name: s.name }),
+          text: letterText({ title, description, url, unsubscribeUrl: unsub, name: s.name }),
           headers: { 'List-Unsubscribe': `<${unsub}>` },
         });
         sent++;
-        await db.emailSubscriber.update({ where: { id: s.id }, data: { lastSentAt: new Date() } }).catch(() => {});
+        await db.emailSubscriber
+          .update({ where: { id: s.id }, data: { lastSentAt: new Date() } })
+          .catch(() => {});
       } catch (e) {
         failed++;
-        if (errors.length < 5) errors.push({ recipient: s.email, error: e instanceof Error ? e.message : String(e) });
+        const msg = e instanceof Error ? e.message : String(e);
+        if (isHardBounce(e)) {
+          // Адреса нет — помечаем и больше писем туда не шлём.
+          bounced++;
+          await db.emailSubscriber
+            .update({
+              where: { id: s.id },
+              data: { status: 'bounced', bounceReason: msg.slice(0, 500), bounceAt: new Date() },
+            })
+            .catch(() => {});
+        }
+        if (errors.length < 5) errors.push({ recipient: s.email, error: msg });
       }
-      await new Promise((r) => setTimeout(r, 50));
+      // Пауза после письма — только если ещё есть что отправлять в этом вызове.
+      const more = processed < limit && offset + processed < recipients.length && Date.now() < deadline;
+      if (more) await new Promise((r) => setTimeout(r, 3000 + Math.floor(Math.random() * 7000)));
     }
 
     const nextOffset = offset + processed;
-    const done = nextOffset >= subs.length;
+    const done = nextOffset >= recipients.length;
 
     // Журнал — одна запись на партию с итогом, когда дошли до конца списка.
     if (done) {
       await db.emailBroadcast
-        .create({ data: { subject, bodyHtml: description.slice(0, 20000), total: subs.length, sent, failed, slug } })
+        .create({ data: { subject, bodyHtml: description.slice(0, 20000), total: recipients.length, sent, failed, slug } })
         .catch((e) => console.error('email_broadcasts:', e instanceof Error ? e.message : String(e)));
     }
 
     res.json({
       sent,
       failed,
-      total: subs.length,
+      bounced,
+      total: recipients.length,
       offset,
       nextOffset,
       done,
+      limit,
       errors,
-      message: 'E-mail рассылка: отправлено ' + sent + ' из ' + subs.length + (done ? '.' : ', продолжение нужно.'),
+      message: 'E-mail рассылка: отправлено ' + sent + ' из ' + recipients.length + (done ? '.' : ', продолжение нужно.'),
     });
   } catch (err) {
     console.error('Newsletter send:', err);
@@ -334,8 +584,65 @@ router.post('/send', requireAdmin, async (req: AuthRequest, res) => {
   }
 });
 
-// GET /api/newsletter/health — проверка SMTP-подключения (для отладки в админке).
+// ======================= ДИАГНОСТИКА =======================
+
+/** Проверка SPF/DKIM/DMARC по DNS для домена отправки. */
+async function checkMailDns(domain: string): Promise<{
+  spf: { ok: boolean; records: string[] };
+  dmarc: { ok: boolean; records: string[] };
+  dkim: { ok: boolean; records: string[] };
+}> {
+  const resolvers = ['8.8.8.8', '1.1.1.1'];
+  const resolver = new dns.promises.Resolver();
+  resolver.setServers(resolvers);
+  const txt = async (name: string): Promise<string[]> => {
+    try {
+      const rows = await resolver.resolveTxt(name);
+      return rows.map((r) => r.join(''));
+    } catch {
+      return [];
+    }
+  };
+  const spfAll = await txt(domain);
+  const spf = spfAll.filter((r) => r.toLowerCase().startsWith('v=spf1'));
+
+  const dmarcAll = await txt(`_dmarc.${domain}`);
+  const dmarc = dmarcAll.filter((r) => r.toLowerCase().startsWith('v=dmarc1'));
+
+  // DKIM: общие селекторы почтовиков (в т.ч. Beget — mail/bget).
+  // Beget использует селекторы mail/bget на доменах beget.ru/beget.com.
+  const selectors = ['mail', 'bget', 'default', 'dkim', 's1', 's2', 'selector1', 'selector2', 'k1', 'beget'];
+  const dkim: string[] = [];
+  // Сначала ищем DKIM на самом домене.
+  for (const sel of selectors) {
+    const rows = await txt(`${sel}._domainkey.${domain}`);
+    for (const r of rows) {
+      if (/v=DKIM1/i.test(r)) dkim.push(`${sel}: ${r.slice(0, 120)}`);
+    }
+  }
+  // Если не нашли — проверяем DKIM на доменах почтового провайдера (Beget).
+  if (dkim.length === 0) {
+    const providerDomains = ['beget.ru', 'beget.com'];
+    for (const pd of providerDomains) {
+      for (const sel of selectors) {
+        const rows = await txt(`${sel}._domainkey.${pd}`);
+        for (const r of rows) {
+          if (/v=DKIM1/i.test(r)) dkim.push(`${sel}@${pd}: ${r.slice(0, 120)}`);
+        }
+      }
+    }
+  }
+  return {
+    spf: { ok: spf.length > 0, records: spf },
+    dmarc: { ok: dmarc.length > 0, records: dmarc },
+    dkim: { ok: dkim.length > 0, records: dkim },
+  };
+}
+
+// GET /api/newsletter/health — проверка SMTP-подключения + SPF/DKIM/DMARC.
 router.get('/health', requireAdmin, async (_req: AuthRequest, res) => {
+  let smtpOk = false;
+  let smtpError = '';
   try {
     const nodemailer = await import('nodemailer');
     const t = nodemailer.default.createTransport({
@@ -346,15 +653,43 @@ router.get('/health', requireAdmin, async (_req: AuthRequest, res) => {
       ...(process.env.SMTP_SERVERNAME ? { tls: { servername: process.env.SMTP_SERVERNAME } } : {}),
     });
     await t.verify();
-    res.json({ ok: true, host: process.env.SMTP_HOST, user: process.env.SMTP_USER });
+    smtpOk = true;
   } catch (err) {
-    res.status(502).json({
-      ok: false,
-      host: process.env.SMTP_HOST,
-      error: err instanceof Error ? (err.message || String(err)) : String(err),
-    });
+    smtpError = err instanceof Error ? (err.message || String(err)) : String(err);
   }
+
+  let dnsCheck: Awaited<ReturnType<typeof checkMailDns>> | null = null;
+  try {
+    dnsCheck = await checkMailDns(MAIL_DOMAIN);
+  } catch {
+    dnsCheck = null;
+  }
+
+  const ok = smtpOk && !!dnsCheck && dnsCheck.spf.ok && dnsCheck.dmarc.ok && dnsCheck.dkim.ok;
+  res.status(ok ? 200 : 502).json({
+    ok,
+    host: process.env.SMTP_HOST,
+    user: process.env.SMTP_USER,
+    smtp: { ok: smtpOk, error: smtpError || undefined },
+    domain: MAIL_DOMAIN,
+    dns: dnsCheck,
+    // Рекомендации, если что-то не настроено.
+    hints: buildDnsHints(MAIL_DOMAIN, dnsCheck),
+  });
 });
+
+/** Подсказки по настройке отсутствующих DNS-записей. */
+function buildDnsHints(
+  domain: string,
+  dns: Awaited<ReturnType<typeof checkMailDns>> | null,
+): string[] {
+  const hints: string[] = [];
+  if (!dns) return hints;
+  if (!dns.spf.ok) hints.push(`Добавьте SPF: TXT-запись ${domain} → v=spf1 include:beget.com ~all`);
+  if (!dns.dmarc.ok) hints.push(`Добавьте DMARC: TXT-запись _dmarc.${domain} → v=DMARC1; p=none; rua=mailto:postmaster@${domain}`);
+  if (!dns.dkim.ok) hints.push('DKIM: в панели Beget включите подпись DKIM для домена (создаст запись у провайдера)');
+  return hints;
+}
 
 // GET /api/newsletter/broadcasts — последние рассылки (журнал).
 router.get('/broadcasts', requireAdmin, async (_req: AuthRequest, res) => {

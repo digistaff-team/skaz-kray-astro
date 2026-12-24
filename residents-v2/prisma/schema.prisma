@@ -635,7 +635,11 @@ model EmailSubscriber {
   id         Int       @id @default(autoincrement())
   email      String    @unique @db.VarChar(255)
   name       String    @default("") @db.VarChar(160)
+  // status: 'subscribed' | 'unsubscribed' | 'bounced' (hard bounce) | 'soft_failed'
   status     String    @default("subscribed") @db.VarChar(16)
+  // Последняя ошибка доставки: текст SMTP-ответа (храним для отладки).
+  bounceReason String? @map("bounce_reason") @db.VarChar(500)
+  bounceAt     DateTime? @map("bounce_at") @db.Timestamptz
   // Токен отписки в ссылке {{unsubscribe}}: короткий хэш, не email, чтобы
   // чужой не мог отписать по перебору адресов.
   token      String    @unique @db.Char(32)
@@ -643,8 +647,37 @@ model EmailSubscriber {
   createdAt  DateTime  @default(now()) @map("created_at")
   lastSentAt DateTime? @map("last_sent_at") @db.Timestamptz
 
+  listMembers EmailListMember[]
+
   @@index([status])
   @@map("email_subscribers")
+}
+
+// Именованные списки рассылки: подмножества email_subscribers с именами.
+// Один адрес может состоять в нескольких списках. Имя в участнике списка
+// переопределяет общее имя подписчика — в письме обращаемся по нему.
+model EmailList {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  members EmailListMember[]
+
+  @@map("email_lists")
+}
+
+model EmailListMember {
+  listId      Int      @map("list_id")
+  subscriberId Int     @map("subscriber_id")
+  name        String   @default("") @db.VarChar(160)
+  addedAt     DateTime @default(now()) @map("added_at")
+
+  list       EmailList       @relation(fields: [listId], references: [id], onDelete: Cascade)
+  subscriber EmailSubscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+
+  @@id([listId, subscriberId])
+  @@index([subscriberId])
+  @@map("email_list_members")
 }
 
 // Журнал e-mail рассылок: одна запись на партию (тема + получатели),

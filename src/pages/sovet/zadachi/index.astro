@@ -686,6 +686,15 @@ import Shell from '../../../components/sovet/Shell.astro';
       const reopen = () => { if (card) card.open = true; };
       const g = (n: string) => form.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${n}"]`);
 
+      // После сохранения карточка должна остаться закрытой. Но если хэш
+      // #task-N всё ещё в адресе (пришли по ссылке из «Бюджета»), render()
+      // → openHashTarget() раскроет её снова — поэтому хэш этой задачи снимаем.
+      const dropHash = () => {
+        if (location.hash === `#task-${editTask}` || location.hash.indexOf(`#task-${editTask}-`) === 0) {
+          history.replaceState(null, '', location.pathname + location.search);
+        }
+      };
+
       // Архивная карточка (правит админ): в форме нет статуса/прогресса —
       // шлём только дату выполнения, сумму и статью, чтобы статус не сменился
       // и дата выполнения не переставилась на «сейчас».
@@ -703,6 +712,7 @@ import Shell from '../../../components/sovet/Shell.astro';
           expense_category_id: g('expense_category_id')?.value ?? '',
         }).then((res) => {
           if (!res.ok) { reopen(); showError(failText(res)); return; }
+          dropHash();
           load();
         }).catch(() => { reopen(); showError('Ошибка связи.'); });
         return;
@@ -728,6 +738,7 @@ import Shell from '../../../components/sovet/Shell.astro';
         description: g('description')!.value,
       }).then((res) => {
         if (!res.ok) { reopen(); showError(failText(res)); return; }
+        dropHash();
         load();
         // Фото из формы правки — после сохранения (легаси грузил их внутри
         // update через handleUploads). Ошибка не отменяет сохранение.

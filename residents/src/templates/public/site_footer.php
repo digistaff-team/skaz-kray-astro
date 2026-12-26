@@ -21,6 +21,7 @@
                 <li><a href="/category/novosti/">Новости</a></li>
                 <li><a href="/dnevniki-pomestiy/">Дневники поместий</a></li>
                 <li><a href="/category/stati/">Статьи</a></li>
+                <li><a href="/yarmarka/">Ярмарка</a></li>
                 <li><a href="/kontakty/">Контакты</a></li>
             </ul>
         </nav>

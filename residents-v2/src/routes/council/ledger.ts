@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { AuthRequest, requireCouncil, requireCouncilAdmin } from '../../middleware/auth';
 import { db } from '../../lib/db';
-import { httpError, councilName, parseAmount, pickDate, LEDGER_KINDS } from '../../lib/councilHelpers';
+import { httpError, councilName, parseAmount, pickDate, LEDGER_KINDS, isCouncilAdmin } from '../../lib/councilHelpers';
 import { buildLedgerReport } from '../../services/ledgerReport';
 
 const router = Router();
@@ -46,7 +46,7 @@ router.get('/ledger', requireCouncil, async (req: AuthRequest, res) => {
       report,
       incomeCats,
       expenseCats,
-      canManageCategories: req.council!.role === 'admin',
+      canManageCategories: await isCouncilAdmin(req.council!.memberId),
       me: await councilName(req.council!.memberId),
     });
   } catch (err) {

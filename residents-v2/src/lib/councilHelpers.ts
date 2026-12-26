@@ -22,12 +22,24 @@ export async function councilName(memberId: number): Promise<string> {
 }
 
 /**
+ * Администратор совета по БД (а не по роли в JWT): роль могли назначить после
+ * входа, а токен живёт неделю — гейты должны видеть актуальную роль.
+ */
+export async function isCouncilAdmin(memberId: number): Promise<boolean> {
+  const m = await db.councilMember.findUnique({
+    where: { id: memberId },
+    select: { role: true },
+  });
+  return m?.role === 'admin';
+}
+
+/**
  * Редактор встречи/повестки: админ ИЛИ текущий Дежурный председатель
  * (MeetingController::requireEditor / AgendaController::isEditor в легаси).
  * Роль дежурного переходящая, поэтому проверяется флаг в БД, а не токен.
  */
 export async function isCouncilEditor(council: CouncilPayload): Promise<boolean> {
-  if (council.role === 'admin') return true;
+  if (await isCouncilAdmin(council.memberId)) return true;
   const m = await db.councilMember.findUnique({
     where: { id: council.memberId },
     select: { isDutyChair: true },

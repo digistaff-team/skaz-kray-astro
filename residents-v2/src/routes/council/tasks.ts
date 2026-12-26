@@ -4,7 +4,7 @@ import { AuthRequest, requireCouncil } from '../../middleware/auth';
 import { db } from '../../lib/db';
 import {
   httpError, councilName, pickPriority, pickStatus, pickSort, pickDate,
-  pickCategory, pickTiming, parseAmount, EXPENSE_TIMINGS,
+  pickCategory, pickTiming, parseAmount, EXPENSE_TIMINGS, isCouncilAdmin,
 } from '../../lib/councilHelpers';
 import { syncExpense, requestExpenseIfNeeded } from '../../lib/councilExpense';
 import { notifyAssignee, dueDateText } from '../../lib/taskNotify';
@@ -160,7 +160,8 @@ router.get('/tasks', requireCouncil, async (req: AuthRequest, res) => {
       archive: archiveOut,
       sort,
       // Архив выполненной задачи (дата выполнения и сумма) правит только админ.
-      isAdmin: req.council!.role === 'admin',
+      // Роль — из БД: в JWT она могла устареть (назначили после входа).
+      isAdmin: await isCouncilAdmin(req.council!.memberId),
       me: await councilName(req.council!.memberId),
       members,
       expenseCats,
@@ -332,7 +333,7 @@ router.post('/tasks/:id', requireCouncil, async (req: AuthRequest, res) => {
     // Дату выполнения задним числом правит только администратор совета —
     // ссылка из «Бюджета» ведёт в выполненную задачу именно для этого.
     if ('completed_at' in body) {
-      if (req.council!.role !== 'admin') {
+      if (!(await isCouncilAdmin(req.council!.memberId))) {
         return httpError(res, 403, 'Дату выполнения может менять только администратор совета.');
       }
       const completedAt = pickDate(body.completed_at);

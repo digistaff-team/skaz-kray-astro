@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyToken, AuthPayload, CouncilPayload, isCouncilPayload } from '../lib/auth';
+import { isCouncilAdmin } from '../lib/councilHelpers';
 
 export interface AuthRequest extends Request {
   user?: AuthPayload;
@@ -53,10 +54,16 @@ export function requireCouncil(req: AuthRequest, res: Response, next: NextFuncti
 export function requireCouncilAdmin(req: AuthRequest, res: Response, next: NextFunction) {
   requireCouncil(req, res, (err?: unknown) => {
     if (err) return next(err);
-    if (req.council?.role !== 'admin') {
-      return res.status(403).json({ error: 'Доступ только для администратора совета.' });
-    }
-    next();
+    // Роль сверяем по БД, а не по JWT: токен живёт неделю и мог устареть
+    // после назначения администратором.
+    isCouncilAdmin(req.council!.memberId)
+      .then((admin) => {
+        if (!admin) {
+          return res.status(403).json({ error: 'Доступ только для администратора совета.' });
+        }
+        next();
+      })
+      .catch(next);
   });
 }
 

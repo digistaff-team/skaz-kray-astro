@@ -8,6 +8,7 @@ import {
   fetchFromChannel,
   parseMediaName,
   parseThumbSegment,
+  parseThumbSizeSegment,
 } from '../lib/telegramMedia';
 
 /**
@@ -155,6 +156,37 @@ async function makeThumb(bytes: Uint8Array, width: number): Promise<Buffer | nul
 }
 
 /**
+ * Кадрированная миниатюра «cover»: приводим исходник к соотношению w:h
+ * центральным кадрированием и уменьшаем до w×h. Без кадрирования сетки с
+ * фиксированным aspect-ratio (карточки товаров) обрезали вытянутые фото
+ * произвольно, и вид витрины зависел от того, в каком формате снято фото.
+ *
+ * Кадрирование возможно только если исходник НЕ меньше целевых габаритов:
+ * апскейл превратил бы мыльное фото в мыльное побольше, поэтому в таком
+ * случае отдаём ресайз «по ширине» без потери кадра.
+ */
+async function makeCroppedThumb(bytes: Uint8Array, width: number, height: number): Promise<Buffer | null> {
+  try {
+    const src = sharp(Buffer.from(bytes));
+    const meta = await src.metadata();
+    const srcW = meta.width ?? 0;
+    const srcH = meta.height ?? 0;
+
+    if (srcW < width || srcH < height) {
+      return await makeThumb(bytes, width);
+    }
+
+    return await src
+      .resize(width, height, { fit: 'cover', position: 'centre' })
+      .jpeg({ quality: 82 })
+      .toBuffer();
+  } catch (err) {
+    console.error('tg-media crop error:', err instanceof Error ? err.message : String(err));
+    return null;
+  }
+}
+
+/**
  * Отдача файла: 404 — id не существует, 502 — Telegram недоступен или не
  * настроен, 400 — мусор в пути (файла за ним всё равно нет, но так ошибка
  * не маскируется под «нет файла»).
@@ -201,12 +233,18 @@ router.get('/:name', async (req: Request, res: Response) => {
   sendMedia(res, got.bytes, got.mime);
 });
 
-/** GET /tg-media/w<W>/:name — миниатюра из белого списка ширин. */
+/**
+ * GET /tg-media/w<W>/:name — миниатюра из белого списка ширин;
+ * GET /tg-media/w<W>x<H>/:name — то же с кадрированием под заданное
+ * соотношение сторон. Сегменты не пересекаются («w240» против «w480x360»),
+ * поэтому один роутер разбирает оба.
+ */
 router.get('/:thumb/:name', async (req: Request, res: Response) => {
-  // Неизвестная ширина — 400, а не молчаливый оригинал: клиент должен
+  // Неизвестный размер — 400, а не молчаливый оригинал: клиент должен
   // узнать об ошибке в разметке сразу (как в serve.php).
-  const width = parseThumbSegment(req.params.thumb);
-  if (width === null) {
+  const size = parseThumbSizeSegment(req.params.thumb);
+  const width = size === null ? parseThumbSegment(req.params.thumb) : null;
+  if (size === null && width === null) {
     res.status(400).json({ error: 'Неизвестный размер' });
     return;
   }
@@ -216,7 +254,7 @@ router.get('/:thumb/:name', async (req: Request, res: Response) => {
     return;
   }
 
-  const key = `w${width}/${fileId}`;
+  const key = `${req.params.thumb}/${fileId}`;
   const cached = thumbCache.get(key);
   if (cached) {
     sendMedia(res, cached, 'image/jpeg');
@@ -230,7 +268,9 @@ router.get('/:thumb/:name', async (req: Request, res: Response) => {
     return;
   }
 
-  const thumb = await makeThumb(got.bytes, width);
+  const thumb = size === null
+    ? await makeThumb(got.bytes, width!)
+    : await makeCroppedThumb(got.bytes, size.width, size.height);
   if (thumb === null) {
     // sharp не справился — отдаём оригинал (serve.php в этом случае тоже
     // подменял путь на исходный файл).

@@ -190,6 +190,35 @@ export function parseThumbSegment(seg: unknown): ThumbWidth | null {
   return (THUMB_WIDTHS as readonly number[]).includes(w) ? (w as ThumbWidth) : null;
 }
 
+/**
+ * Кадрированные миниатюры — белый список пар «ширина×высота». Нужны там,
+ * где иллюстрации выводятся сеткой с фиксированным соотношением сторон
+ * (карточки товаров на ярмарке): ресайз «по ширине» оставляет исходную
+ * пропорцию, и в сетке 4:3 фото 1280×2169 обрезается так, что от предмета
+ * остаются полосы. Кадрирование по центру даёт единый вид для всех фото,
+ * каким бы ни был исходный формат.
+ *
+ * Сегмент пути — «w480x360». Всё, чего нет в списке, отклоняется: иначе
+ * любой желающий заказал бы произвольный ресайз и засыпал кэш вариантами
+ * одного фото (то же ограничение, что у THUMB_WIDTHS).
+ */
+export const THUMB_SIZES = [
+  { width: 240, height: 180 },
+  { width: 480, height: 360 },
+  { width: 960, height: 720 },
+] as const;
+export type ThumbSize = (typeof THUMB_SIZES)[number];
+
+/** Кадрированная миниатюра из сегмента пути («w480x360»); null — сегмент не наш. */
+export function parseThumbSizeSegment(seg: unknown): ThumbSize | null {
+  if (typeof seg !== 'string') return null;
+  const m = /^w(\d{1,4})x(\d{1,4})$/.exec(seg);
+  if (!m) return null;
+  const w = Number(m[1]);
+  const h = Number(m[2]);
+  return THUMB_SIZES.find((s) => s.width === w && s.height === h) ?? null;
+}
+
 export type MediaFetch =
   | { bytes: Uint8Array; mime: string | null }
   | { error: 'not_found' | 'unavailable' | 'no_config' };

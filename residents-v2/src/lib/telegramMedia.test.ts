@@ -8,13 +8,15 @@ import assert from 'node:assert/strict';
 
 import {
   MAX_BYTES,
-  THUMB_WIDTHS,
   sniffImageMime,
   chooseLargestFileId,
   mediaUrl,
   parseFileId,
   parseMediaName,
   parseThumbSegment,
+  parseThumbSizeSegment,
+  THUMB_WIDTHS,
+  THUMB_SIZES,
   uploadToChannel,
   fetchFromChannel,
 } from './telegramMedia';
@@ -100,6 +102,20 @@ test('parseThumbSegment: только белый список ширин, как
   assert.equal(parseThumbSegment('wabc'), null);
   // Каждая ширина из списка обязана парситься — иначе раздача молча 400.
   for (const w of THUMB_WIDTHS) assert.equal(parseThumbSegment(`w${w}`), w);
+});
+
+test('parseThumbSizeSegment: кадрированные размеры из белого списка', () => {
+  assert.deepEqual(parseThumbSizeSegment('w240x180'), { width: 240, height: 180 });
+  assert.deepEqual(parseThumbSizeSegment('w480x360'), { width: 480, height: 360 });
+  assert.deepEqual(parseThumbSizeSegment('w960x720'), { width: 960, height: 720 });
+  // Не из списка и не тот формат — 400 в раздаче, а не молчаливый ресайз.
+  assert.equal(parseThumbSizeSegment('w480x361'), null);
+  assert.equal(parseThumbSizeSegment('w1000x800'), null);
+  assert.equal(parseThumbSizeSegment('w480'), null); // сегмент без высоты разбирает parseThumbSegment
+  assert.equal(parseThumbSizeSegment('w480x'), null);
+  assert.equal(parseThumbSizeSegment(null), null);
+  // Каждый размер из списка обязана парситься — иначе раздача молча 400.
+  for (const s of THUMB_SIZES) assert.deepEqual(parseThumbSizeSegment(`w${s.width}x${s.height}`), s);
 });
 
 // ─────────────────────────── Загрузка (uploadToChannel) ───────────────────────────

@@ -56,6 +56,7 @@ import Shell from '../../../components/sovet/Shell.astro';
     const err = $('err');
     let cats: any = { income: [], expense: [] };
     let canManage = false;
+    let isAdmin = false;
     let selectedYm = '';
 
     function showError(msg: string) {
@@ -137,7 +138,22 @@ import Shell from '../../../components/sovet/Shell.astro';
             (op.hasReceipt && op.receiptPath ? `<a class="op-doc" href="${esc(op.receiptPath)}" target="_blank" rel="noopener">чек</a>` : '') +
             '</div></div>';
           if (op.fromTask) {
-            li += `<p class="ledger-op-src">🔗 Из задачи <a href="/sovet/zadachi/#task-${op.taskId}">№${op.taskId}</a> — дату, сумму и статью расхода правьте в самой задаче.</p>`;
+            // Операция из задачи: источник правды — задача, поэтому сумма и
+            // статья меняются в ней. Админу даём форму прямо здесь, чтобы не
+            // уходить в «Выполненные задачи» (API: POST /council/tasks/:id).
+            li += `<p class="ledger-op-src">🔗 Из задачи <a href="/sovet/zadachi/#task-${op.taskId}">№${op.taskId}</a>` +
+              (isAdmin ? '' : ' — дату, сумму и статью расхода правьте в самой задаче.') + '</p>';
+            if (isAdmin && op.kind === 'expense') {
+              li += '<details class="ledger-op-edit"><summary>Изменить</summary>' +
+                '<form class="res-form" data-task-op="' + op.taskId + '">' +
+                  `<label>Дата выполнения <input type="date" name="completed_at" value="${esc(op.entry_date)}" required /></label>` +
+                  `<label>Сумма, ₽ <input type="text" name="spent" value="${Number(op.amount).toFixed(2)}" /></label>` +
+                  '<label>Статья расхода<select name="expense_category_id">' +
+                    catSelectOptions('expense', op.categoryId) + '</select></label>' +
+                  '<p class="res-meta">Статус задачи не меняется. Нулевая сумма убирает операцию из бюджета.</p>' +
+                  '<button type="submit" class="res-btn">Сохранить</button>' +
+                '</form></details>';
+            }
           } else {
             li += '<details class="ledger-op-edit"><summary>Изменить / удалить</summary>' +
               '<form class="res-form" data-op="' + op.id + '">' +
@@ -184,6 +200,7 @@ import Shell from '../../../components/sovet/Shell.astro';
           const d: any = res.data;
           cats = { income: d.incomeCats || [], expense: d.expenseCats || [] };
           canManage = !!d.canManageCategories;
+          isAdmin = !!(d.isAdmin ?? d.canManageCategories);
           selectedYm = d.report.selectedYm || '';
           ($('catsLink') as HTMLElement).hidden = !canManage;
           ($('forms') as HTMLElement).hidden = false;
@@ -228,6 +245,28 @@ import Shell from '../../../components/sovet/Shell.astro';
       if (e.defaultPrevented) return;
       const form = e.target as HTMLFormElement;
       if (!(form instanceof HTMLFormElement)) return;
+
+      // Правка выполненной задачи из «Операций» (только админ): шлём дату
+      // выполнения, сумму и статью — статус и прогресс задачи не трогаем.
+      const taskOp = form.getAttribute('data-task-op');
+      if (taskOp) {
+        e.preventDefault();
+        const g = (n: string) => form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${n}"]`);
+        const done = String(g('completed_at')?.value || '');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(done)) { showError('Укажите дату выполнения.'); return; }
+        const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+        btn.disabled = true;
+        post(`/api/council/tasks/${taskOp}`, {
+          completed_at: done,
+          spent: g('spent')!.value,
+          expense_category_id: g('expense_category_id')!.value,
+        }).then((res) => {
+          btn.disabled = false;
+          if (!res.ok) { showError(failText(res)); return; }
+          load();
+        }).catch(() => { btn.disabled = false; showError('Ошибка связи.'); });
+        return;
+      }
 
       const opId = form.getAttribute('data-op');
       if (opId) {

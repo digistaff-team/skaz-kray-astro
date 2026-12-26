@@ -47,6 +47,8 @@ router.get('/ledger', requireCouncil, async (req: AuthRequest, res) => {
       incomeCats,
       expenseCats,
       canManageCategories: await isCouncilAdmin(req.council!.memberId),
+      // Админ правит дату/сумму/статью выполненной задачи прямо в «Операциях».
+      isAdmin: await isCouncilAdmin(req.council!.memberId),
       me: await councilName(req.council!.memberId),
     });
   } catch (err) {

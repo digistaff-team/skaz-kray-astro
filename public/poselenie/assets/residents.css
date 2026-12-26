@@ -366,6 +366,14 @@ body.map-open { overflow: hidden; }
 .lg-sum { white-space: nowrap; color: var(--muted); font-size: .85rem; }
 @media (max-width: 640px) { .ledger-pie-wrap { justify-content: center; } }
 .ledger-op-src { margin: .4rem 0 0; font-size: .82rem; color: var(--muted); }
+/* Строка «Из задачи №…» + «Изменить» справа: при раскрытии форма уходит
+   на всю ширину под строкой, а trigger остаётся справа. */
+.ledger-op-src-row { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: .5rem; }
+.ledger-op-src-row .ledger-op-src { margin: .4rem 0 0; }
+.ledger-op-src-row .ledger-op-edit { margin-top: .4rem; grid-column: 2; grid-row: 1; }
+.ledger-op-src-row .ledger-op-edit > summary { text-align: right; }
+.ledger-op-src-row .ledger-op-edit[open] { grid-column: 1 / -1; grid-row: 2; }
+.ledger-op-src-row .ledger-op-edit[open] > summary { text-align: right; }
 
 .ops { list-style: none; margin: .4rem 0 0; padding: 0; }
 /* Единственный разделитель — между операциями (на <li>), а не внутри них. */

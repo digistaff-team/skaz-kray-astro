@@ -141,7 +141,9 @@ import Shell from '../../../components/sovet/Shell.astro';
             // Операция из задачи: источник правды — задача, поэтому сумма и
             // статья меняются в ней. Админу даём форму прямо здесь, чтобы не
             // уходить в «Выполненные задачи» (API: POST /council/tasks/:id).
-            li += `<p class="ledger-op-src">🔗 Из задачи <a href="/sovet/zadachi/#task-${op.taskId}">№${op.taskId}</a>` +
+            // «Изменить» — справа в той же строке, что и «Из задачи №…».
+            li += '<div class="ledger-op-src-row"><p class="ledger-op-src">🔗 Из задачи ' +
+              `<a href="/sovet/zadachi/#task-${op.taskId}">№${op.taskId}</a>` +
               (isAdmin ? '' : ' — дату, сумму и статью расхода правьте в самой задаче.') + '</p>';
             if (isAdmin && op.kind === 'expense') {
               li += '<details class="ledger-op-edit"><summary>Изменить</summary>' +
@@ -150,10 +152,10 @@ import Shell from '../../../components/sovet/Shell.astro';
                   `<label>Сумма, ₽ <input type="text" name="spent" value="${Number(op.amount).toFixed(2)}" /></label>` +
                   '<label>Статья расхода<select name="expense_category_id">' +
                     catSelectOptions('expense', op.categoryId) + '</select></label>' +
-                  '<p class="res-meta">Статус задачи не меняется. Нулевая сумма убирает операцию из бюджета.</p>' +
                   '<button type="submit" class="res-btn">Сохранить</button>' +
                 '</form></details>';
             }
+            li += '</div>';
           } else {
             li += '<details class="ledger-op-edit"><summary>Изменить / удалить</summary>' +
               '<form class="res-form" data-op="' + op.id + '">' +

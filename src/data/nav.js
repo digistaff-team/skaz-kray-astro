@@ -1,5 +1,5 @@
 // Header + footer navigation.
-// Updated 2026-12-10: archive Obraz, Pravila, FAQ, Dnevniki, Yarmarka, extra pages.
+// Updated 2026-12-26: Yarmarka (residents' goods showcase) is back in the menu.
 // Keep: Plan, Novichkam, News, Kopilka znanij, Contacts.
 
 export const headerNav = [
@@ -13,6 +13,7 @@ export const headerNav = [
   },
   { title: 'Новости', url: '/category/novosti/' },
   { title: 'Копилка знаний', url: '/category/stati/kopilka-znanij/' },
+  { title: 'Ярмарка', url: '/yarmarka/' },
   { title: 'Контакты', url: '/kontakty/' },
 ];
 
@@ -21,6 +22,7 @@ export const footerNav = [
   { title: 'О нас', url: '/o-nas/' },
   { title: 'Новости', url: '/category/novosti/' },
   { title: 'Копилка знаний', url: '/category/stati/kopilka-znanij/' },
+  { title: 'Ярмарка', url: '/yarmarka/' },
   { title: 'Контакты', url: '/kontakty/' },
 ];
 

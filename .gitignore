@@ -57,5 +57,5 @@ public/abobkov_skazkrcc_*.sql.gz
 # Временные/тестовые файлы
 test.txt
 titles.json
-
-.env*
+# Выгрузки API с персональными данными жителей (инструкции в docs/, не для коммита)
+p.json

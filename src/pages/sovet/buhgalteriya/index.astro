@@ -137,7 +137,7 @@ import Shell from '../../../components/sovet/Shell.astro';
             (op.hasReceipt && op.receiptPath ? `<a class="op-doc" href="${esc(op.receiptPath)}" target="_blank" rel="noopener">чек</a>` : '') +
             '</div></div>';
           if (op.fromTask) {
-            li += `<p class="ledger-op-src">🔗 Из задачи <a href="/sovet/zadachi/#task-${op.taskId}">№${op.taskId}</a> — сумму и статью расхода правьте в самой задаче.</p>`;
+            li += `<p class="ledger-op-src">🔗 Из задачи <a href="/sovet/zadachi/#task-${op.taskId}">№${op.taskId}</a> — дату, сумму и статью расхода правьте в самой задаче.</p>`;
           } else {
             li += '<details class="ledger-op-edit"><summary>Изменить / удалить</summary>' +
               '<form class="res-form" data-op="' + op.id + '">' +

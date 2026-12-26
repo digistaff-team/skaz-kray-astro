@@ -253,6 +253,10 @@ body.map-open { overflow: hidden; }
 /* Миниатюры фото выполненных задач — отдельным рядом, чтобы не залезать под кнопки справа. */
 .sovet-arch-photos { width: 100%; margin: 0; padding-right: 4.5rem; }
 .sovet-arch-photos .photo-thumb { width: 52px; height: 52px; }
+/* Админская правка выполненной задачи: карточка-<details> с формой даты
+   выполнения и суммы; кнопка «Вернуть в работу» — в строке заголовка. */
+.sovet-arch-edit > summary .sovet-arch-actions { position: static; margin-left: auto; bottom: auto; right: auto; }
+.sovet-arch-edit .photo-preview { padding: 0 1.2rem; }
 
 .sovet-members { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .sovet-members th, .sovet-members td { text-align: left; padding: .5rem .4rem; border-bottom: 1px solid #f0efe9; vertical-align: top; }

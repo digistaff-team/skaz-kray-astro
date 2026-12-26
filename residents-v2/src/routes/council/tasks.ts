@@ -159,6 +159,8 @@ router.get('/tasks', requireCouncil, async (req: AuthRequest, res) => {
       active: activeOut,
       archive: archiveOut,
       sort,
+      // Архив выполненной задачи (дата выполнения и сумма) правит только админ.
+      isAdmin: req.council!.role === 'admin',
       me: await councilName(req.council!.memberId),
       members,
       expenseCats,
@@ -317,11 +319,25 @@ router.post('/tasks/:id', requireCouncil, async (req: AuthRequest, res) => {
     const status = pickStatus(body.status);
     if (status) {
       data.status = status;
-      if (status === 'выполнена' && !('progress' in body)) {
-        data.progress = 100;
-        data.completedAt = new Date();
+      if (status === 'выполнена') {
+        if (!('progress' in body)) data.progress = 100;
+        // Дата выполнения ставится только при первом переходе в «выполнена»
+        // (как в легаси): правка уже выполненной задачи её не сдвигает.
+        if (!task.completedAt) data.completedAt = new Date();
+      } else {
+        data.completedAt = null;
       }
-      if (status !== 'выполнена') data.completedAt = null;
+    }
+
+    // Дату выполнения задним числом правит только администратор совета —
+    // ссылка из «Бюджета» ведёт в выполненную задачу именно для этого.
+    if ('completed_at' in body) {
+      if (req.council!.role !== 'admin') {
+        return httpError(res, 403, 'Дату выполнения может менять только администратор совета.');
+      }
+      const completedAt = pickDate(body.completed_at);
+      if (!completedAt) return httpError(res, 400, 'Укажите корректную дату выполнения.');
+      data.completedAt = completedAt;
     }
 
     if ('expense_category_id' in body) {

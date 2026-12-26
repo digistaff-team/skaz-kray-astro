@@ -7,6 +7,7 @@ import { SECTION_LIST } from '../lib/sections';
 import { sendMail } from '../lib/mailer';
 import { notifyFamily } from '../lib/notify';
 import { TelegramBot } from '../lib/telegramBot';
+import { sendMaxChatMessage } from '../lib/max';
 
 /**
  * Админ-панель портала жителей — порт residents/src/Controller/ModerationController.php
@@ -405,6 +406,32 @@ function allowedGroupChats(): Array<{ chatId: number; title: string }> {
   }
 }
 
+/**
+ * Разрешённые MAX-чаты для рассылки: SKAZKRAY_MAX_BROADCAST_CHATS='[{"chat_id":-69...,"title":"..."}]'.
+ * Если переменная не задана, но SKAZKRAY_MAX_GROUP_CHAT_ID — числовой chat_id
+ * (не invite-код), считаем им «Общий чат СК».
+ */
+function allowedMaxChats(): Array<{ chatId: number; title: string }> {
+  const raw = process.env.SKAZKRAY_MAX_BROADCAST_CHATS || '';
+  if (raw) {
+    try {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        return arr
+          .map((c) => ({ chatId: Number(c?.chat_id), title: String(c?.title ?? '') }))
+          .filter((c) => Number.isFinite(c.chatId) && c.chatId !== 0);
+      }
+    } catch {
+      // некорректный JSON — падаем на fallback ниже
+    }
+  }
+  const group = process.env.SKAZKRAY_MAX_GROUP_CHAT_ID || '';
+  if (/^-?\d+$/.test(group)) {
+    return [{ chatId: Number(group), title: 'Общий чат СК' }];
+  }
+  return [];
+}
+
 async function listSummaries() {
   const lists = await db.broadcastList.findMany({
     orderBy: { id: 'asc' },
@@ -428,6 +455,7 @@ router.get('/broadcast', requireAdmin, async (_req: AuthRequest, res) => {
       targets: targets.map((t) => ({ id: t.id, name: t.name, telegramId: Number(t.telegramId) })),
       lists,
       groupChats: allowedGroupChats(),
+      maxChats: allowedMaxChats(),
     });
   } catch (err) {
     console.error('Broadcast index:', err);
@@ -453,8 +481,33 @@ router.post('/broadcast', requireAdmin, async (req: AuthRequest, res) => {
     if (text.length > 4000) {
       return res.status(400).json({ error: 'Текст длиннее 4000 символов — Telegram не примет такое сообщение.' });
     }
-    if (!['all', 'family', 'list'].includes(target)) {
+    if (!['all', 'family', 'list', 'max_chat'].includes(target)) {
       return res.status(400).json({ error: 'Неизвестный получатель рассылки.' });
+    }
+
+    // MAX-чат: отдельная платформа (MAX Bot API), получатель один — чат из
+    // разрешённого списка (SKAZKRAY_MAX_BROADCAST_CHATS / SKAZKRAY_MAX_GROUP_CHAT_ID).
+    if (target === 'max_chat') {
+      const maxChatId = Number(req.body?.maxChatId);
+      const chat = allowedMaxChats().find((c) => c.chatId === maxChatId);
+      if (!chat) {
+        return res.status(400).json({ error: 'MAX-чат не найден в списке разрешённых.' });
+      }
+      const maxToken = process.env.SKAZKRAY_MAX_BOT_TOKEN || '';
+      if (!maxToken) {
+        return res.status(500).json({ error: 'Токен бота MAX не настроен на сервере.' });
+      }
+      const messageId = await sendMaxChatMessage(maxToken, String(chat.chatId), text);
+      if (!messageId) {
+        return res.status(502).json({
+          error: 'MAX не принял сообщение — проверьте, что бот в чате и является администратором.',
+        });
+      }
+      return res.json({
+        sent: 1, failed: 0, total: 1, offset: 0, nextOffset: 1, done: true, skipped: 0, errors: [],
+        message: 'Отправлено в MAX-чат «' + chat.title + '».',
+        path: BROADCAST_PATH,
+      });
     }
 
     // Адресат — {chatId, label, familyId}; у чата familyId = null.

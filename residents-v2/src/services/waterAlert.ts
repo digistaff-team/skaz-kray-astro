@@ -1,6 +1,6 @@
 import { db } from '../lib/db';
 import { TelegramBot } from '../lib/telegramBot';
-import { sendMaxMessage } from '../lib/max';
+import { sendMaxMessage, sendMaxChatMessage } from '../lib/max';
 import {
   bridgeGapCm,
   roadGapCm,
@@ -243,12 +243,10 @@ async function send(text: string): Promise<void> {
     await TelegramBot.sendMessage(tgToken, tgChat, text);
   }
 
-  // MAX
+  // MAX (групповой резерв): chat_id группы должен быть числовым (не invite-код).
   const maxToken = process.env.SKAZKRAY_MAX_BOT_TOKEN || '';
   const maxChat = process.env.SKAZKRAY_MAX_GROUP_CHAT_ID || '';
   if (maxToken !== '' && maxChat !== '') {
-    // MAX не поддерживает отправку в чат напрямую — только личное сообщение.
-    // Поэтому пропускаем MAX для групповых алертов (как и в легаси).
-    console.log('WaterAlert: MAX-группа не поддерживается для алертов');
+    await sendMaxChatMessage(maxToken, maxChat, text);
   }
 }

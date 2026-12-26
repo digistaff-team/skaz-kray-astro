@@ -113,6 +113,61 @@ export async function sendMaxMessage(botToken: string, userId: string, text: str
 }
 
 /**
+ * Отправить сообщение в чат/канал MAX по chat_id — порт MaxBot::sendToChat.
+ * Для групп и каналов MAX API принимает chat_id в query, для личных
+ * сообщений — user_id (см. sendMaxMessage).
+ * Возвращает messageId или null при ошибке.
+ */
+export async function sendMaxChatMessage(
+  botToken: string,
+  chatId: string,
+  text: string,
+): Promise<string | null> {
+  if (!botToken || !chatId || !text) return null;
+  const url =
+    BASE + '/messages?chat_id=' + encodeURIComponent(chatId) + '&disable_link_preview=true';
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { Authorization: botToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      const data = (await res.json().catch(() => null)) as { code?: unknown; message?: { id?: string; message_id?: string } } | null;
+      if (data && data.code === undefined && data.message && (data.message.id || data.message.message_id)) {
+        const messageId = String(data.message.id ?? data.message.message_id ?? '');
+        if (messageId) {
+          try {
+            const outbox = new BotOutboxRepository();
+            await outbox.record({
+              platform: 'max',
+              chatId,
+              messageId,
+              type: 'auto',
+              payload: { text },
+            });
+          } catch {
+            // игнорируем ошибку outbox
+          }
+        }
+        return messageId;
+      }
+      console.error(`sendMaxChatMessage: не доставлено ${chatId}: ${JSON.stringify(data ?? res.status).slice(0, 200)}`);
+      return null;
+    } catch (err) {
+      if (attempt === 3) {
+        console.error('sendMaxChatMessage error:', err instanceof Error ? err.message : String(err));
+        return null;
+      }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+  return null;
+}
+
+/**
  * Редактировать сообщение в MAX.
  * Записывает результат в outbox (type='edit').
  */

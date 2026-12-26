@@ -54,6 +54,7 @@ const postList = posts
             <option value="all">Все с Telegram</option>
             <option value="family">Одна семья</option>
             <option value="list">Сохранённый список</option>
+            <option value="max_chat">MAX-чат</option>
           </select>
         </label>
         <label class="mod-label" id="familyRow" hidden>Семья
@@ -61,6 +62,9 @@ const postList = posts
         </label>
         <label class="mod-label" id="listRow" hidden>Список
           <select id="listSelect"></select>
+        </label>
+        <label class="mod-label" id="maxChatRow" hidden>MAX-чат
+          <select id="maxChatSelect"></select>
         </label>
         <label class="mod-label">Текст
           <textarea id="text" rows="6" maxlength="4000" placeholder="Текст сообщения без разметки"></textarea>
@@ -162,6 +166,8 @@ const postList = posts
       var familySelect = document.getElementById('familySelect');
       var listRow = document.getElementById('listRow');
       var listSelect = document.getElementById('listSelect');
+      var maxChatRow = document.getElementById('maxChatRow');
+      var maxChatSelect = document.getElementById('maxChatSelect');
       var textEl = document.getElementById('text');
       var charCount = document.getElementById('charCount');
       var sendBtn = document.getElementById('sendBtn');
@@ -222,6 +228,7 @@ const postList = posts
       function syncTargetRows() {
         familyRow.hidden = targetSel.value !== 'family';
         listRow.hidden = targetSel.value !== 'list';
+        maxChatRow.hidden = targetSel.value !== 'max_chat';
       }
       targetSel.addEventListener('change', syncTargetRows);
 
@@ -295,6 +302,12 @@ const postList = posts
         var body = { text: text, target: target, offset: 0 };
         if (target === 'family') body.familyId = Number(familySelect.value);
         if (target === 'list') body.listId = Number(listSelect.value);
+        if (target === 'max_chat') {
+          var maxChatId = Number(maxChatSelect.value);
+          if (!maxChatId) { showError('Выберите MAX-чат.'); return; }
+          body.maxChatId = maxChatId;
+          if (!window.confirm('Отправить сообщение в MAX-чат?')) return;
+        }
 
         if (target === 'all' || target === 'list') {
           var ok = window.confirm(
@@ -417,6 +430,12 @@ const postList = posts
           var d = res.data || {};
           lists = d.lists || [];
           groupChats = d.groupChats || [];
+          var maxChats = d.maxChats || [];
+          maxChatSelect.innerHTML = maxChats.length
+            ? maxChats.map(function (c) {
+                return '<option value="' + c.chatId + '">' + esc(c.title || String(c.chatId)) + '</option>';
+              }).join('')
+            : '<option value="0">— нет MAX-чатов —</option>';
           fillSelect(familySelect, d.targets || [], 'id', function (f) { return f.name; });
           if (typeof fillWaterFamilySelect === 'function') fillWaterFamilySelect();
           renderLists();

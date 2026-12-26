@@ -107,16 +107,6 @@
       "permanent": true
     },
     {
-      "source": "/yarmarka",
-      "destination": "/",
-      "permanent": true
-    },
-    {
-      "source": "/yarmarka/",
-      "destination": "/",
-      "permanent": true
-    },
-    {
       "source": "/tag/prazdnik/",
       "destination": "/o-nas/prazdniki/",
       "permanent": true
